@@ -1083,10 +1083,23 @@ static void StartInstallation() {
     g_installDir = folder;
 
     g_doAssociation =
-        Button_GetCheck(g_association) == BST_CHECKED;
+        SendMessageW(
+            g_association,
+            BM_GETCHECK,
+            0,
+            0
+        ) == BST_CHECKED;
 
     g_doShortcut =
-        Button_GetCheck(g_shortcut) == BST_CHECKED;
+        SendMessageW(
+            g_shortcut,
+            BM_GETCHECK,
+            0,
+            0
+        ) == BST_CHECKED;
+
+    g_error.clear();
+    g_cancelRequested = false;
 
     g_page = 4;
     g_installing = true;
@@ -1147,6 +1160,22 @@ static void NextPage() {
         g_page = 2;
     }
     else if (g_page == 2) {
+        g_doAssociation =
+            SendMessageW(
+                g_association,
+                BM_GETCHECK,
+                0,
+                0
+            ) == BST_CHECKED;
+
+        g_doShortcut =
+            SendMessageW(
+                g_shortcut,
+                BM_GETCHECK,
+                0,
+                0
+            ) == BST_CHECKED;
+
         g_page = 3;
     }
     else if (g_page == 3) {
@@ -1352,8 +1381,19 @@ static bool CreateWizard(HINSTANCE instance) {
         25, 240, 550, 25, ID_SHORTCUT
     );
 
-    Button_SetCheck(g_association, BST_CHECKED);
-    Button_SetCheck(g_shortcut, BST_CHECKED);
+    SendMessageW(
+        g_association,
+        BM_SETCHECK,
+        BST_CHECKED,
+        0
+    );
+
+    SendMessageW(
+        g_shortcut,
+        BM_SETCHECK,
+        BST_CHECKED,
+        0
+    );
 
     // Riepilogo
     g_summary = CreateControl(
