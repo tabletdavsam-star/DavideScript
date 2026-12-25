@@ -1,0 +1,28 @@
+name: DavideScript - Build Installer
+
+on:
+  push:
+    paths:
+      - "installer.cpp"
+      - ".github/workflows/build-installer.yml"
+  workflow_dispatch:
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compile setup
+        shell: cmd
+        run: cl /nologo /std:c++17 /EHsc /O2 /utf-8 /DUNICODE /D_UNICODE installer.cpp /Fe:DavideScript-Setup.exe /link /SUBSYSTEM:WINDOWS
+
+      - name: Upload setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: DavideScript-Setup-Windows-x64
+          path: DavideScript-Setup.exe
