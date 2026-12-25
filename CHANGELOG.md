@@ -1,14 +1,27 @@
-# Changelog DavideScript
+[2.1.0] — In sviluppo
 
-## 1.0.0-dev1 — Native Engine
-- Introdotto `davidescript.cpp`: primo lexer, parser e runtime nativo proprietario.
-- Rimosso il runtime Python dal pacchetto di sviluppo.
-- Rimosso l'installer Python e la dipendenza da Python.
-- Esecuzione diretta dei sorgenti `.ScriptD`.
-- Mantenute le parole chiave e le funzionalità principali del linguaggio.
-- Aggiunti test nativi per ricorsione, funzioni, liste, cicli e short-circuit.
-- Aggiunti script di compilazione Windows e Linux.
-- Aggiunta GitHub Actions per produrre l'eseguibile Windows quando il progetto sarà nel repository.
-- Il bytecode `.dsbc` non viene generato in questa build.
+Aggiunto
 
-Questa è una build di sviluppo, non ancora la release finale 1.0.0.
+Ampliamento delle capacità del linguaggio.
+
+Nuovi sistemi di controllo del flusso.
+
+Miglioramenti alla gestione dei dati.
+
+Nuove possibilità di organizzazione dei programmi.
+
+Gestione avanzata degli errori.
+
+Supporto all'organizzazione del codice in più file.
+
+Miglioramenti alla gestione dei parametri delle funzioni.
+
+Migliorato
+
+Struttura interna dell'interprete.
+
+Leggibilità e semplicità del linguaggio.
+
+Estensibilità del motore.
+
+Gestione delle operazioni sui dati.# Changelog DavideScript
