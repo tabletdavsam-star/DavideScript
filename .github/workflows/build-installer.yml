@@ -1,3 +1,4 @@
+
 name: DavideScript - Build Installer
 
 on:
@@ -9,9 +10,11 @@ on:
 
 jobs:
   build-installer:
+    name: Compile DavideScript Setup
     runs-on: windows-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup MSVC
@@ -19,10 +22,13 @@ jobs:
 
       - name: Compile setup
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /O2 /utf-8 /DUNICODE /D_UNICODE installer.cpp /Fe:DavideScript-Setup.exe /link /SUBSYSTEM:WINDOWS
+        run: |
+          cl /nologo /std:c++17 /EHsc /O2 /utf-8 installer.cpp /Fe:DavideScript-Setup.exe /link /SUBSYSTEM:WINDOWS user32.lib advapi32.lib
 
       - name: Upload setup
         uses: actions/upload-artifact@v4
         with:
           name: DavideScript-Setup-Windows-x64
           path: DavideScript-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
