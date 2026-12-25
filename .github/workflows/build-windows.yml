@@ -1,0 +1,27 @@
+
+name: DavideScript - Build Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compile DavideScript
+        shell: cmd
+        run: cl /nologo /std:c++17 /EHsc /O2 /utf-8 davidescript.cpp /Fe:DavideScript.exe
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DavideScript-Windows-x64
+          path: DavideScript.exe
