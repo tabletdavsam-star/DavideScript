@@ -26,6 +26,17 @@ actual="$($BIN examples/usa_plugin.ScriptD)"
 }
 echo "OK: caricamento plugin da cartella"
 
+cat > "$TMP/godot-bridge.ScriptD" <<EOF
+usa_plugin "$PWD/examples/plugins/Godot"
+godot_avvia(4242)
+mostra godot_chiudi()
+EOF
+[ "$("$BIN" "$TMP/godot-bridge.ScriptD")" = "vero" ] || {
+    echo "TEST FALLITO: avvio e chiusura del server TCP Godot"
+    exit 1
+}
+echo "OK: plugin Godot e server TCP"
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 for n in 1 2 3 4 5 6; do
