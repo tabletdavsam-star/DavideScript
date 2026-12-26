@@ -63,16 +63,16 @@ jobs:
       - name: Smoke test CLI and plugin loading
         shell: pwsh
         run: |
-          $version = & .\\DavideScript.exe --version
+          $version = & .\DavideScript.exe --version
           Write-Host $version
-          if ($version -notmatch "3\\.0\\.0") { throw "Versione motore errata: $version" }
+          if ($version -notmatch "3\.0\.0") { throw "Versione motore errata: $version" }
 
-          New-Item -ItemType Directory -Force test_plugins\\HelloWorld | Out-Null
+          New-Item -ItemType Directory -Force test_plugins\HelloWorld | Out-Null
           @'
           funzione saluta(nome) {
               mostra "Ciao, " + nome + "!"
           }
-          '@ | Set-Content test_plugins\\HelloWorld\\main.ScriptD -Encoding utf8
+          '@ | Set-Content test_plugins\HelloWorld\main.ScriptD -Encoding utf8
 
           @'
           usa_plugin "test_plugins/HelloWorld"
@@ -80,7 +80,7 @@ jobs:
           saluta("Windows")
           '@ | Set-Content smoke.ScriptD -Encoding utf8
 
-          $output = & .\\DavideScript.exe .\\smoke.ScriptD
+          $output = & .\DavideScript.exe .\smoke.ScriptD
           Write-Host $output
           if (($output -join "`n") -notmatch "Ciao, Windows!") {
             throw "Test plugin Windows fallito"
