@@ -5,7 +5,6 @@
 
 #include <windows.h>
 #include <commctrl.h>
-#include <winhttp.h>
 #include <bcrypt.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -18,7 +17,6 @@
 #include <algorithm>
 #include <cwctype>
 
-#pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
@@ -41,9 +39,6 @@
 
 #include "installer_build_config.h"
 
-static const wchar_t* ENGINE_URL = DAVIDESCRIPT_ENGINE_URL;
-static const wchar_t* ICON_URL =
-    L"https://raw.githubusercontent.com/tabletdavsam-star/DavideScript/V3.0.0/davidescript.ico";
 static const char* EXPECTED_SHA256 = DAVIDESCRIPT_EXPECTED_SHA256;
 
 // ============================================================
@@ -268,238 +263,37 @@ static std::string Sha256(const std::wstring& file) {
 }
 
 // ============================================================
-// DOWNLOAD HTTPS CON REDIRECT
+// ESTRAZIONE RISORSE INCORPORATE NELL'INSTALLER
 // ============================================================
 
-static bool DownloadHttps(
-    const wchar_t* url,
-    const std::wstring& destination,
-    int progressStart,
-    int progressEnd
-) {
-    URL_COMPONENTS parts{};
-    parts.dwStructSize = sizeof(parts);
-
-    parts.dwSchemeLength = (DWORD)-1;
-    parts.dwHostNameLength = (DWORD)-1;
-    parts.dwUrlPathLength = (DWORD)-1;
-    parts.dwExtraInfoLength = (DWORD)-1;
-
-    if (!WinHttpCrackUrl(url, 0, 0, &parts)) {
-        g_error = L"URL non valida.";
+static bool ExtractResourceToFile(WORD resourceId, const std::wstring& destination) {
+    HMODULE module = GetModuleHandleW(nullptr);
+    HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
+    if (!resource) {
+        g_error = L"Risorsa incorporata mancante nell'installer.";
         return false;
     }
 
-    if (parts.nScheme != INTERNET_SCHEME_HTTPS) {
-        g_error = L"È consentito soltanto HTTPS.";
+    DWORD size = SizeofResource(module, resource);
+    HGLOBAL loaded = LoadResource(module, resource);
+    const void* data = loaded ? LockResource(loaded) : nullptr;
+    if (!data || size == 0) {
+        g_error = L"Impossibile leggere una risorsa incorporata.";
         return false;
     }
 
-    std::wstring host(
-        parts.lpszHostName,
-        parts.dwHostNameLength
-    );
-
-    std::wstring path(
-        parts.lpszUrlPath,
-        parts.dwUrlPathLength
-    );
-
-    if (parts.dwExtraInfoLength) {
-        path.append(
-            parts.lpszExtraInfo,
-            parts.dwExtraInfoLength
-        );
-    }
-
-    HINTERNET session = WinHttpOpen(
-        L"DavideScript-Setup/3.0.0",
-        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-        WINHTTP_NO_PROXY_NAME,
-        WINHTTP_NO_PROXY_BYPASS,
-        0
-    );
-
-    if (!session) {
-        g_error = L"Impossibile inizializzare la connessione.";
+    std::ofstream output(destination, std::ios::binary | std::ios::trunc);
+    if (!output) {
+        g_error = L"Impossibile creare il file temporaneo.";
         return false;
     }
-
-    WinHttpSetTimeouts(
-        session,
-        15000,
-        15000,
-        30000,
-        30000
-    );
-
-    HINTERNET connection = WinHttpConnect(
-        session,
-        host.c_str(),
-        parts.nPort,
-        0
-    );
-
-    HINTERNET request = nullptr;
-
-    if (connection) {
-        request = WinHttpOpenRequest(
-            connection,
-            L"GET",
-            path.c_str(),
-            nullptr,
-            WINHTTP_NO_REFERER,
-            WINHTTP_DEFAULT_ACCEPT_TYPES,
-            WINHTTP_FLAG_SECURE
-        );
+    output.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
+    output.close();
+    if (!output) {
+        g_error = L"Errore durante l'estrazione della risorsa.";
+        return false;
     }
-
-    bool ok = false;
-
-    if (request) {
-        DWORD redirectPolicy =
-            WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
-
-        WinHttpSetOption(
-            request,
-            WINHTTP_OPTION_REDIRECT_POLICY,
-            &redirectPolicy,
-            sizeof(redirectPolicy)
-        );
-
-        if (WinHttpSendRequest(
-            request,
-            WINHTTP_NO_ADDITIONAL_HEADERS,
-            0,
-            WINHTTP_NO_REQUEST_DATA,
-            0,
-            0,
-            0
-        ) && WinHttpReceiveResponse(request, nullptr)) {
-
-            DWORD status = 0;
-            DWORD size = sizeof(status);
-
-            if (WinHttpQueryHeaders(
-                request,
-                WINHTTP_QUERY_STATUS_CODE |
-                WINHTTP_QUERY_FLAG_NUMBER,
-                WINHTTP_HEADER_NAME_BY_INDEX,
-                &status,
-                &size,
-                WINHTTP_NO_HEADER_INDEX
-            ) && status == 200) {
-
-                DWORD totalSize = 0;
-                DWORD totalSizeLength = sizeof(totalSize);
-
-                WinHttpQueryHeaders(
-                    request,
-                    WINHTTP_QUERY_CONTENT_LENGTH |
-                    WINHTTP_QUERY_FLAG_NUMBER,
-                    WINHTTP_HEADER_NAME_BY_INDEX,
-                    &totalSize,
-                    &totalSizeLength,
-                    WINHTTP_NO_HEADER_INDEX
-                );
-
-                std::ofstream out(
-                    destination,
-                    std::ios::binary | std::ios::trunc
-                );
-
-                if (out) {
-                    DWORD downloaded = 0;
-                    ok = true;
-
-                    while (true) {
-                        if (IsCancelled()) {
-                            ok = false;
-                            g_error = L"Installazione annullata.";
-                            break;
-                        }
-
-                        DWORD available = 0;
-
-                        if (!WinHttpQueryDataAvailable(
-                            request,
-                            &available
-                        )) {
-                            ok = false;
-                            g_error = L"Errore durante il download.";
-                            break;
-                        }
-
-                        if (available == 0) break;
-
-                        std::vector<char> buffer(available);
-                        DWORD read = 0;
-
-                        if (!WinHttpReadData(
-                            request,
-                            buffer.data(),
-                            available,
-                            &read
-                        )) {
-                            ok = false;
-                            g_error = L"Errore durante la lettura del download.";
-                            break;
-                        }
-
-                        if (read == 0) break;
-
-                        out.write(buffer.data(), read);
-
-                        if (!out) {
-                            ok = false;
-                            g_error = L"Errore durante il salvataggio del file.";
-                            break;
-                        }
-
-                        downloaded += read;
-
-                        if (totalSize > 0) {
-                            int percent = (int)(
-                                (double)downloaded /
-                                totalSize * 100.0
-                            );
-
-                            int range =
-                                progressEnd - progressStart;
-
-                            UpdateProgress(
-                                progressStart +
-                                (range * percent / 100)
-                            );
-                        }
-                    }
-
-                    out.close();
-
-                    if (!out) {
-                        ok = false;
-                    }
-                }
-            }
-            else {
-                g_error =
-                    L"Il server ha restituito una risposta HTTP non valida.";
-            }
-        }
-        else {
-            g_error = L"Connessione o download non riuscito.";
-        }
-    }
-    else {
-        g_error = L"Impossibile aprire la richiesta HTTPS.";
-    }
-
-    if (request) WinHttpCloseHandle(request);
-    if (connection) WinHttpCloseHandle(connection);
-
-    WinHttpCloseHandle(session);
-
-    return ok;
+    return true;
 }
 
 // ============================================================
@@ -896,20 +690,16 @@ static bool PerformInstallation() {
 
     SetWindowTextW(
         g_status,
-        L"Download del motore DavideScript..."
+        L"Estrazione del motore DavideScript..."
     );
 
     UpdateProgress(0);
 
-    if (!DownloadHttps(
-        ENGINE_URL,
-        engineTemp,
-        0,
-        75
-    )) {
+    if (!ExtractResourceToFile(101, engineTemp)) {
         cleanup();
         return false;
     }
+    UpdateProgress(75);
 
     if (IsCancelled()) {
         cleanup();
@@ -939,18 +729,14 @@ static bool PerformInstallation() {
     if (g_doAssociation) {
         SetWindowTextW(
             g_status,
-            L"Download dell'icona..."
+            L"Estrazione dell'icona..."
         );
 
-        if (!DownloadHttps(
-            ICON_URL,
-            iconTemp,
-            78,
-            85
-        )) {
+        if (!ExtractResourceToFile(102, iconTemp)) {
             cleanup();
             return false;
         }
+        UpdateProgress(85);
     }
 
     if (IsCancelled()) {
