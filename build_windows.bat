@@ -15,7 +15,7 @@ if %errorlevel%==0 (
 where g++ >nul 2>nul
 if %errorlevel%==0 (
     echo Compilazione con g++...
-    g++ -std=c++17 -O2 -Wall -Wextra -pedantic davidescript.cpp -o DavideScript.exe
+    g++ -std=c++17 -O2 -Wall -Wextra -pedantic davidescript.cpp -o DavideScript.exe -lws2_32
     if errorlevel 1 goto :fail
     goto :ok
 )

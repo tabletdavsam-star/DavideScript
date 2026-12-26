@@ -26,7 +26,85 @@ actual="$($BIN examples/usa_plugin.ScriptD)"
 }
 echo "OK: caricamento plugin da cartella"
 
+
 TMP="$(mktemp -d)"
+cat > "$TMP/godot-bridge.ScriptD" <<EOF
+usa_plugin "$PWD/examples/plugins/Godot"
+godot_avvia(4242)
+mostra godot_chiudi()
+EOF
+[ "$("$BIN" "$TMP/godot-bridge.ScriptD")" = "vero" ] || {
+    echo "TEST FALLITO: avvio e chiusura del server TCP Godot"
+    exit 1
+}
+echo "OK: plugin Godot e server TCP"
+
+# Test bidirectional TCP exchange with a local client, like the Godot connector.
+GODOT_TEST_PORT="$(python3 - <<'PY'
+import socket
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    print(s.getsockname()[1])
+PY
+)"
+cat > "$TMP/godot-e2e.ScriptD" <<EOF
+usa_plugin "$PWD/examples/plugins/Godot"
+godot_avvia($GODOT_TEST_PORT)
+finche (non godot_connesso()) {
+    attendi(10)
+}
+sia messaggio = vuoto
+finche (messaggio == vuoto) {
+    messaggio = godot_ricevi()
+    attendi(5)
+}
+mostra messaggio
+godot_invia("PONG_DA_DAVIDESCRIPT")
+godot_chiudi()
+EOF
+python3 - "$BIN" "$TMP/godot-e2e.ScriptD" "$GODOT_TEST_PORT" <<'PY'
+import socket
+import subprocess
+import sys
+import time
+
+binary, script, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
+process = subprocess.Popen([binary, script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+client = None
+try:
+    deadline = time.monotonic() + 8
+    while True:
+        try:
+            client = socket.create_connection(("127.0.0.1", port), timeout=1)
+            break
+        except OSError:
+            if process.poll() is not None:
+                output, error = process.communicate()
+                raise RuntimeError("DavideScript è terminato prima della connessione. Output: %s Errore: %s" % (output, error))
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Timeout: DavideScript non ha aperto il server TCP")
+            time.sleep(0.05)
+    client.sendall(b"PING_DA_GODOT\n")
+    response = b""
+    while b"\n" not in response:
+        chunk = client.recv(1024)
+        if not chunk:
+            break
+        response += chunk
+    if response != b"PONG_DA_DAVIDESCRIPT\n":
+        raise RuntimeError("Risposta TCP inattesa: %r" % response)
+    output, error = process.communicate(timeout=5)
+    if "PING_DA_GODOT" not in output:
+        raise RuntimeError("DavideScript non ha ricevuto il messaggio: %s %s" % (output, error))
+finally:
+    if client is not None:
+        client.close()
+    if process.poll() is None:
+        process.kill()
+        process.wait()
+print("OK: scambio TCP bidirezionale con client Godot")
+PY
+
 trap 'rm -rf "$TMP"' EXIT
 for n in 1 2 3 4 5 6; do
     mkdir -p "$TMP/p$n"
