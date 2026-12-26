@@ -198,7 +198,7 @@ class Parser{
  static bool assignment(K k){return k==K::Assign||k==K::AddEq||k==K::SubEq||k==K::MulEq||k==K::DivEq;}
 public:explicit Parser(std::vector<Tok>x):t(std::move(x)){}S statement(){
  if(is({K::Id})&&cur().s=="chiudi_quando"){take();Tok mode=need(K::Id,"modalità");if(mode.s!="tempo"&&mode.s!="risultato")throw Error(std::to_string(mode.line)+":"+std::to_string(mode.col)+": modalità non valida: usa tempo o risultato");auto q=std::make_shared<CloseWhenStmt>();q->mode=mode.s;q->value=expr();return q;}
- if(is({K::Id})&&cur().s=="mostrabile_risultato"){take();Tok action=need(K::Id,"mostra");if(action.s!="mostra")throw Error(std::to_string(action.line)+":"+std::to_string(action.col)+": atteso mostra dopo mostrabile_risultato");auto q=std::make_shared<MostrabileRisultatoStmt>();q->message=expr();return q;}
+ if(is({K::Id})&&cur().s=="mostrabile_risultato"){take();need(K::Show,"mostra");auto q=std::make_shared<MostrabileRisultatoStmt>();q->message=expr();return q;}
  if(match({K::Let,K::Const})){bool c=t[i-1].k==K::Const;auto n=need(K::Id,"nome variabile").s;need(K::Assign,"=");auto q=std::make_shared<Define>();q->n=n;q->x=expr();q->c=c;return q;}
  if(match({K::Show})){auto q=std::make_shared<Show>();q->x=expr();return q;}
  if(match({K::If})){need(K::Lp,"(");auto c=expr();need(K::Rp,")");auto q=std::make_shared<If>();q->c=c;q->yes=body();sep();if(match({K::Else})){if(is({K::If})){q->no=statement();}else q->no=body();}return q;}
