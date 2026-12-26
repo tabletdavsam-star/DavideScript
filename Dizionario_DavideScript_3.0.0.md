@@ -19,6 +19,97 @@
 - Molte funzioni convertono gli argomenti in numeri o testi secondo le regole interne dell'interprete.
 - Gli esempi sono da verificare contro il motore 3.0.0 prima della pubblicazione come tutorial.
 
+## 1. Istruzioni e funzionalità della versione 3.0.0
+
+### Caricamento dei plugin: `usa_plugin`
+
+**Sintassi**
+
+```text
+usa_plugin "percorso"
+```
+
+Carica un plugin nel contesto di esecuzione dello script.
+
+Il percorso può indicare:
+- Una cartella contenente il file `main.ScriptD`.
+- Direttamente un file con estensione `.ScriptD`.
+
+**Esempio**
+
+```text
+usa_plugin "plugins/HelloWorld"
+
+saluta("Davide")
+```
+
+Le funzioni dichiarate dal plugin diventano disponibili nello stesso ambiente dello script che lo carica.
+
+**Regole**
+- Le istruzioni `usa_plugin` devono essere collocate prima delle altre istruzioni del file.
+- È consentito caricare al massimo 5 plugin per esecuzione, inclusi quelli caricati da altri plugin.
+- Lo stesso percorso canonico non può essere caricato due volte.
+- I caricamenti ricorsivi vengono rifiutati.
+- Un file plugin deve avere estensione `.ScriptD`.
+- Una cartella plugin deve contenere `main.ScriptD`.
+- I percorsi relativi sono risolti rispetto al file che esegue il caricamento.
+- I plugin aggiungono funzioni richiamabili, non nuove parole chiave, operatori o regole grammaticali.
+
+**Sicurezza:** il codice di un plugin viene eseguito nel processo e nell'ambiente dello script. Carica soltanto plugin di cui ti fidi.
+
+### Chiusura automatica: `chiudi_quando`
+
+Configura una sola modalità di chiusura automatica per ogni esecuzione. Le modalità disponibili sono `tempo` e `risultato`.
+
+**Modalità tempo**
+
+```text
+chiudi_quando tempo "30"
+```
+
+Avvia un conto alla rovescia di 30 secondi. Il conteggio parte dall'avvio del motore, anche se l'istruzione viene incontrata più avanti nel file.
+
+**Modalità risultato**
+
+```text
+mostrabile_risultato mostra "Questo script si chiuderà tra 10 secondi"
+chiudi_quando risultato "10"
+```
+
+Attende un risultato mostrabile che contenga il testo indicato. Quando viene trovato, parte il conto alla rovescia specificato.
+
+Il risultato può essere generato prima o dopo `chiudi_quando risultato`, mentre lo script è ancora in esecuzione. Se non viene mai generato, il motore resta in attesa.
+
+**Regole**
+- Il tempo deve essere compreso tra 0 e 31.536.000 secondi.
+- Il valore può essere un numero, un testo numerico oppure un'espressione o variabile che restituisce un numero.
+- `chiudi_quando` può essere dichiarato una sola volta per esecuzione.
+- Alla scadenza, il motore restituisce il codice di uscita 86.
+- Senza `chiudi_quando`, la console Windows resta aperta dopo la fine dello script finché l'utente non la chiude manualmente.
+- `chiudi()` conserva il comportamento di terminazione immediata.
+
+### Risultato mostrabile: `mostrabile_risultato mostra`
+
+**Sintassi**
+
+```text
+mostrabile_risultato mostra "Testo da mostrare"
+```
+
+Visualizza il testo e, in aggiunta, lo registra come risultato mostrabile. È un comando distinto da `mostra`: il comando `mostra` normale non registra risultati e mantiene il proprio comportamento.
+
+### Comandi da terminale
+
+| Comando | Descrizione |
+|---|---|
+| `DavideScript programma.ScriptD` | Esegue un programma |
+| `DavideScript --version` | Mostra la versione |
+| `DavideScript --help` | Mostra l'aiuto |
+
+Al termine dello script il processo termina e restituisce il codice di uscita.
+
+---
+
 ## 2. Funzioni integrate esplicite (287)
 
 ### Generali e conversioni
