@@ -105,7 +105,8 @@ static std::mutex closeWhenResultMutex;
 static std::condition_variable closeWhenResultCv;
 static bool closeWhenResultTriggered=false;
 static std::chrono::steady_clock::time_point closeWhenResultAt;
-static std::vector<std::string> mostrabiliResults;
+struct MostrabileResult{std::string text;std::chrono::steady_clock::time_point at;};
+static std::vector<MostrabileResult> mostrabiliResults;
 
 struct CloseWhenStmt:Stmt{
     std::string mode;
@@ -129,9 +130,9 @@ struct CloseWhenStmt:Stmt{
         {
             std::lock_guard<std::mutex> lock(closeWhenResultMutex);
             for(const auto& result:mostrabiliResults){
-                if(result.find(closeWhenResultKey)!=std::string::npos){
+                if(result.text.find(closeWhenResultKey)!=std::string::npos){
                     closeWhenResultTriggered=true;
-                    closeWhenResultAt=std::chrono::steady_clock::now();
+                    closeWhenResultAt=result.at;
                     break;
                 }
             }
@@ -151,12 +152,13 @@ struct MostrabileRisultatoStmt:Stmt{
     void run(std::shared_ptr<Env>e)override{
         std::string result=str(message->eval(e));
         std::cout<<result<<'\n';
+        const auto generatedAt=std::chrono::steady_clock::now();
         {
             std::lock_guard<std::mutex> lock(closeWhenResultMutex);
-            mostrabiliResults.push_back(result);
+            mostrabiliResults.push_back({result,generatedAt});
             if(closeWhenResultMode&&!closeWhenResultTriggered&&result.find(closeWhenResultKey)!=std::string::npos){
                 closeWhenResultTriggered=true;
-                closeWhenResultAt=std::chrono::steady_clock::now();
+                closeWhenResultAt=generatedAt;
             }
         }
         closeWhenResultCv.notify_all();
