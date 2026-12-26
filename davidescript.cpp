@@ -100,7 +100,17 @@ struct SetIndex:Stmt{E target,index,value;K op=K::Assign;void run(std::shared_pt
 struct Repeat:Stmt{E count;S body;void run(std::shared_ptr<Env>e)override{long long n=integer(count->eval(e));if(n<0||n>10000000)throw Error("ripeti: numero consentito 0..10000000");for(long long i=0;i<n;++i){try{body->run(e);}catch(ContinueFlow&){continue;}catch(BreakFlow&){break;}}}};
 struct DoWhile:Stmt{S body;E cond;void run(std::shared_ptr<Env>e)override{size_t guard=0;do{if(++guard>10000000)throw Error("limite di sicurezza del ciclo superato");try{body->run(e);}catch(ContinueFlow&){}catch(BreakFlow&){break;}}while(truth(cond->eval(e)));}};
 struct TryCatch:Stmt{S attempt,handler,finalizer;std::string errorName;void run(std::shared_ptr<Env>e)override{std::exception_ptr pending;try{attempt->run(e);}catch(const ReturnFlow&){pending=std::current_exception();}catch(const BreakFlow&){pending=std::current_exception();}catch(const ContinueFlow&){pending=std::current_exception();}catch(const ExitFlow&){pending=std::current_exception();}catch(const std::exception&ex){if(handler){try{auto local=std::make_shared<Env>(e);local->define(errorName.empty()?"errore":errorName,Value(ex.what()));handler->run(local);}catch(...){pending=std::current_exception();}}else pending=std::current_exception();}try{if(finalizer)finalizer->run(e);}catch(...){pending=std::current_exception();}if(pending)std::rethrow_exception(pending);}};
-static thread_local std::filesystem::path currentScriptDir;static void runImported(const std::string&,std::shared_ptr<Env>);static void runPlugin(const std::string&,std::shared_ptr<Env>);struct ImportStmt:Stmt{std::string path;void run(std::shared_ptr<Env>e)override{runImported(path,e);}};struct PluginStmt:Stmt{std::string path;void run(std::shared_ptr<Env>e)override{runPlugin(path,e);}bool isPluginStatement()const override{return true;}};
+static thread_local std::filesystem::path currentScriptDir;
+struct PluginLoadContext { std::vector<std::string> loaded; std::vector<std::string> loading; };
+static thread_local PluginLoadContext* activePluginContext = nullptr;
+struct PluginContextScope {
+    PluginLoadContext context;
+    PluginLoadContext* previous;
+    PluginContextScope() : previous(activePluginContext) { activePluginContext = &context; }
+    ~PluginContextScope() { activePluginContext = previous; }
+};
+static void runImported(const std::string&,std::shared_ptr<Env>);
+static void runPlugin(const std::string&,std::shared_ptr<Env>);struct ImportStmt:Stmt{std::string path;void run(std::shared_ptr<Env>e)override{runImported(path,e);}};struct PluginStmt:Stmt{std::string path;void run(std::shared_ptr<Env>e)override{runPlugin(path,e);}bool isPluginStatement()const override{return true;}};
 struct Choose:Stmt{E value;std::vector<std::pair<E,S>>cases;S fallback;void run(std::shared_ptr<Env>e)override{Value v=value->eval(e);for(auto&c:cases)if(eq(v,c.first->eval(e))){c.second->run(e);return;}if(fallback)fallback->run(e);}};
 struct Set:Stmt{std::string n;K op;E x;void run(std::shared_ptr<Env>e)override{Value v=x->eval(e);if(op!=K::Assign){Value old=e->get(n);Binary b;b.op=op==K::AddEq?K::Plus:op==K::SubEq?K::Minus:op==K::MulEq?K::Mul:K::Div;b.a=std::make_shared<Lit>(old);b.b=std::make_shared<Lit>(v);v=b.eval(e);}e->set(n,v);}};
 struct If:Stmt{E c;S yes,no;void run(std::shared_ptr<Env>e)override{if(truth(c->eval(e)))yes->run(e);else if(no)no->run(e);}};
@@ -138,7 +148,36 @@ public:explicit Parser(std::vector<Tok>x):t(std::move(x)){}S statement(){
  auto q=std::make_shared<ExprStmt>();q->x=expr();return q;}
  S parse(){auto q=std::make_shared<Program>();sep();while(!is({K::End})){q->x.push_back(statement());sep();}return q;}
 };
-static void runImported(const std::string&path,std::shared_ptr<Env>env){static thread_local std::vector<std::string>stack;std::filesystem::path p=path;if(p.is_relative()){if(!stack.empty())p=std::filesystem::path(stack.back()).parent_path()/p;else if(!currentScriptDir.empty())p=currentScriptDir/p;}p=std::filesystem::absolute(p).lexically_normal();std::string full=p.string();if(std::find(stack.begin(),stack.end(),full)!=stack.end())throw Error("importazione ricorsiva rilevata: "+full);if(stack.size()>=32)throw Error("limite di importazioni annidate superato");std::ifstream f(p,std::ios::binary);if(!f)throw Error("impossibile importare il file: "+full);std::ostringstream b;b<<f.rdbuf();stack.push_back(full);try{Lexer lex(b.str());Parser parser(lex.scan());parser.parse()->run(env);stack.pop_back();}catch(...){stack.pop_back();throw;}} static void runPlugin(const std::string&path,std::shared_ptr<Env>env){static thread_local std::vector<std::string>loaded;static thread_local std::vector<std::string>loading;if(loaded.size()+loading.size()>=5)throw Error("limite massimo di 5 plugin per script raggiunto");std::filesystem::path p(path);if(p.is_relative()&&!currentScriptDir.empty())p=currentScriptDir/p;p=std::filesystem::absolute(p).lexically_normal();std::error_code ec;if(std::filesystem::is_directory(p,ec))p/="main.ScriptD";if(ec||!std::filesystem::is_regular_file(p,ec)||ec)throw Error("plugin non valido: serve un file .ScriptD oppure una cartella con main.ScriptD: "+p.string());p=std::filesystem::canonical(p,ec);if(ec)throw Error("impossibile risolvere il percorso del plugin: "+ec.message());std::string full=p.string();if(std::find(loaded.begin(),loaded.end(),full)!=loaded.end())throw Error("plugin già caricato: "+full);if(std::find(loading.begin(),loading.end(),full)!=loading.end())throw Error("caricamento ricorsivo del plugin: "+full);std::ifstream f(p,std::ios::binary);if(!f)throw Error("impossibile aprire il plugin: "+full);std::ostringstream b;b<<f.rdbuf();loading.push_back(full);auto previousDir=currentScriptDir;currentScriptDir=p.parent_path();try{Lexer lex(b.str());Parser parser(lex.scan());parser.parse()->run(env);currentScriptDir=previousDir;loading.pop_back();loaded.push_back(full);}catch(...){currentScriptDir=previousDir;loading.pop_back();throw;}}
+static void runImported(const std::string&path,std::shared_ptr<Env>env){static thread_local std::vector<std::string>stack;std::filesystem::path p=path;if(p.is_relative()){if(!stack.empty())p=std::filesystem::path(stack.back()).parent_path()/p;else if(!currentScriptDir.empty())p=currentScriptDir/p;}p=std::filesystem::absolute(p).lexically_normal();std::string full=p.string();if(std::find(stack.begin(),stack.end(),full)!=stack.end())throw Error("importazione ricorsiva rilevata: "+full);if(stack.size()>=32)throw Error("limite di importazioni annidate superato");std::ifstream f(p,std::ios::binary);if(!f)throw Error("impossibile importare il file: "+full);std::ostringstream b;b<<f.rdbuf();stack.push_back(full);try{Lexer lex(b.str());Parser parser(lex.scan());parser.parse()->run(env);stack.pop_back();}catch(...){stack.pop_back();throw;}} static void runPlugin(const std::string&path,std::shared_ptr<Env>env){
+    if(!activePluginContext)throw Error("contesto plugin non inizializzato");
+    auto& loaded=activePluginContext->loaded;
+    auto& loading=activePluginContext->loading;
+    if(loaded.size()+loading.size()>=5)throw Error("limite massimo di 5 plugin per script raggiunto");
+    std::filesystem::path p(path);
+    if(p.is_relative()&&!currentScriptDir.empty())p=currentScriptDir/p;
+    p=std::filesystem::absolute(p).lexically_normal();
+    std::error_code ec;
+    if(std::filesystem::is_directory(p,ec))p/="main.ScriptD";
+    if(ec||!std::filesystem::is_regular_file(p,ec)||ec)
+        throw Error("plugin non valido: serve un file .ScriptD oppure una cartella con main.ScriptD: "+p.string());
+    p=std::filesystem::canonical(p,ec);
+    if(ec)throw Error("impossibile risolvere il percorso del plugin: "+ec.message());
+    std::string full=p.string();
+    if(std::find(loaded.begin(),loaded.end(),full)!=loaded.end())throw Error("plugin già caricato: "+full);
+    if(std::find(loading.begin(),loading.end(),full)!=loading.end())throw Error("caricamento ricorsivo del plugin: "+full);
+    std::ifstream f(p,std::ios::binary);
+    if(!f)throw Error("impossibile aprire il plugin: "+full);
+    std::ostringstream b;b<<f.rdbuf();
+    loading.push_back(full);
+    auto previousDir=currentScriptDir;
+    currentScriptDir=p.parent_path();
+    try{
+        Lexer lex(b.str());Parser parser(lex.scan());parser.parse()->run(env);
+        currentScriptDir=previousDir;loading.pop_back();loaded.push_back(full);
+    }catch(...){
+        currentScriptDir=previousDir;loading.pop_back();throw;
+    }
+}
 static void arity(const std::vector<Value>&a,size_t n,const std::string&name){if(a.size()!=n)throw Error(name+"() richiede "+std::to_string(n)+" argomenti");}
 static std::mt19937_64& rng(){static std::mt19937_64 g((uint64_t)std::chrono::high_resolution_clock::now().time_since_epoch().count());return g;}
 static void builtin(const std::shared_ptr<Env>&e,const std::string&n,Native f){e->define(n,Value(std::move(f)),true);}
@@ -522,10 +561,5 @@ return Value(tm.tm_yday+1);});
  e->define("PI",Value(3.141592653589793),true);e->define("E",Value(2.718281828459045),true);e->define("VER",Value("3.0.0"),true);
 }
 }
-int main(int argc,char**argv){using namespace ds;int result=0;bool explicitExit=false;try{if(argc<2){std::cout<<"DavideScript 3.0.0 - motore nativo\nUso: DavideScript <programma.ScriptD> [--versione]\n";return 0;}std::string arg=argv[1];if(arg=="--versione"||arg=="--version"){std::cout<<"DavideScript 3.0.0 (Native Engine)\n";return 0;}currentScriptDir=std::filesystem::absolute(arg).parent_path();std::ifstream f(arg,std::ios::binary);if(!f)throw Error("impossibile aprire il file: "+arg);std::ostringstream b;b<<f.rdbuf();Lexer lex(b.str());Parser parser(lex.scan());S program=parser.parse();auto env=std::make_shared<Env>();install(env);program->run(env);}catch(ExitFlow&x){result=x.code;explicitExit=true;}catch(ReturnFlow&){std::cerr<<"Errore DavideScript: ritorna fuori da una funzione\n";result=1;}catch(BreakFlow&){std::cerr<<"Errore DavideScript: rompi fuori da un ciclo\n";result=1;}catch(ContinueFlow&){std::cerr<<"Errore DavideScript: continua fuori da un ciclo\n";result=1;}catch(const std::exception&x){std::cerr<<"Errore DavideScript: "<<x.what()<<'\n';result=1;}
-#ifdef _WIN32
- // Senza chiudi(), il processo resta attivo e la finestra non scompare.
- // La finestra puo' essere chiusa manualmente dall'utente.
- if(!explicitExit) { std::cout << "\nScript terminato. Chiudi questa finestra per uscire." << std::endl; for(;;) std::this_thread::sleep_for(std::chrono::seconds(1)); }
-#endif
+int main(int argc,char**argv){using namespace ds;int result=0;bool explicitExit=false;try{if(argc<2){std::cout<<"DavideScript 3.0.0 - motore nativo\nUso: DavideScript <programma.ScriptD> [--versione]\n";return 0;}std::string arg=argv[1];if(arg=="--versione"||arg=="--version"){std::cout<<"DavideScript 3.0.0 (Native Engine)\n";return 0;}currentScriptDir=std::filesystem::absolute(arg).parent_path();std::ifstream f(arg,std::ios::binary);if(!f)throw Error("impossibile aprire il file: "+arg);std::ostringstream b;b<<f.rdbuf();Lexer lex(b.str());Parser parser(lex.scan());S program=parser.parse();auto env=std::make_shared<Env>();install(env);PluginContextScope pluginScope;program->run(env);}catch(ExitFlow&x){result=x.code;explicitExit=true;}catch(ReturnFlow&){std::cerr<<"Errore DavideScript: ritorna fuori da una funzione\n";result=1;}catch(BreakFlow&){std::cerr<<"Errore DavideScript: rompi fuori da un ciclo\n";result=1;}catch(ContinueFlow&){std::cerr<<"Errore DavideScript: continua fuori da un ciclo\n";result=1;}catch(const std::exception&x){std::cerr<<"Errore DavideScript: "<<x.what()<<'\n';result=1;}
  (void)explicitExit;return result;}
