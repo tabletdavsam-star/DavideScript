@@ -81,7 +81,7 @@ Vedi [gli esempi plugin](examples/plugins/README.md) e [l'esempio completo](exam
 
 ## Installer Windows
 
-La pipeline Windows genera un installer autonomo e un pacchetto portatile. La pipeline di release genera:
+La pipeline Windows genera un installer autonomo e un pacchetto portatile. Il setup include un manifest UAC `requireAdministrator`: Windows mostra la normale richiesta di autorizzazione amministratore prima di avviare le modifiche di installazione. Il setup non si nasconde, non si auto-avvia all'accesso, non scarica componenti in background e non disattiva protezioni di Windows. La pipeline di release genera:
 
 - `DavideScript-Setup.exe` — installer guidato.
 - `DavideScript.exe` — motore autonomo.
