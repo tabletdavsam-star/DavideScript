@@ -313,7 +313,7 @@ static bool DownloadHttps(
     }
 
     HINTERNET session = WinHttpOpen(
-        L"DavideScript-Setup/1.0",
+        L"DavideScript-Setup/3.0.0",
         WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,
         WINHTTP_NO_PROXY_BYPASS,
