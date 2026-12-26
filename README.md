@@ -10,6 +10,7 @@ La serie 3.0 introduce il caricamento dei plugin direttamente dal programma, una
 
 - Motore nativo C++17.
 - Sistema plugin tramite `usa_plugin`.
+- Chiusura temporizzata opzionale della console Windows tramite `Chiudi_Quando Modalità "secondi"`; senza questa istruzione la finestra resta aperta fino alla chiusura manuale.
 - Fino a **5 plugin per ogni esecuzione**.
 - Funzioni dichiarate dai plugin disponibili nello script che li carica.
 - Percorsi relativi risolti rispetto allo script/plugin chiamante.
@@ -83,6 +84,16 @@ sudo apt install ./DavideScript-3.0.0-linux-amd64.deb
 Per usare la versione portable, estrai `DavideScript-3.0.0-linux-x86_64.tar.gz` ed esegui `./bin/DavideScript`. Facoltativamente, `./install.sh` installa nella cartella utente `~/.local` senza privilegi amministrativi. Per rimuoverla usa `./uninstall.sh` con lo stesso utente e prefisso.
 
 I pacchetti Linux pubblicati da questa pipeline sono destinati a **Linux x86_64**. Per ARM64 o altre architetture, compila dai sorgenti.
+
+### Chiusura della console Windows
+
+Per impostazione predefinita, al termine dello script la console resta aperta finché non viene chiusa manualmente. Se vuoi una chiusura automatica, inserisci nel file `.ScriptD`:
+
+```text
+Chiudi_Quando Modalità "30"
+```
+
+Il conto alla rovescia parte dall'avvio del motore. Il valore è espresso in secondi e può essere fornito anche da una variabile numerica. Senza l'istruzione, la finestra non si chiude automaticamente.
 
 ### Comandi CLI
 

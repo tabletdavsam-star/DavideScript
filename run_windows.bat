@@ -13,4 +13,4 @@ if not exist DavideScript.exe (
   exit /b 1
 )
 rem Keep the console open after script completion without a pause prompt.
-cmd.exe /K ""%~dp0DavideScript.exe" "%~1""
+cmd.exe /V:ON /K ""%~dp0DavideScript.exe" "%~1" & if !errorlevel! equ 86 exit"

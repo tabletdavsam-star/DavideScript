@@ -29,3 +29,11 @@
 
 ## [2.1.0]
 Versione precedente: motore nativo C++17, libreria standard ampliata, gestione avanzata del flusso e importazione di moduli.
+
+
+## [3.0.0] - Chiusura temporizzata della console
+
+- Aggiunta l'istruzione `Chiudi_Quando Modalità valore` per richiedere la chiusura automatica della finestra Windows dopo il numero di secondi specificato dall'avvio del motore.
+- Senza l'istruzione, la console Windows rimane aperta fino alla chiusura manuale.
+- Aggiornati launcher Windows, associazione dei file `.ScriptD`, README e dizionario ufficiale.
+- Aggiunti test automatici per il comportamento temporizzato e per l'assenza della direttiva.

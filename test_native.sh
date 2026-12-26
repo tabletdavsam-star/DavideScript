@@ -124,3 +124,29 @@ grep -q 'caricamento ricorsivo del plugin' "$TMP/recursive.err"
 echo "OK: rifiuto caricamento ricorsivo"
 
 echo "Tutti i test DavideScript 3.0.0 sono superati."
+
+
+# Chiusura temporizzata: il codice 86 è il segnale riservato al launcher Windows.
+cat > "$TMP/close-when.ScriptD" <<'EOF'
+Chiudi_Quando Modalità "0.05"
+mostra "timer attivo"
+EOF
+set +e
+"$BIN" "$TMP/close-when.ScriptD" >"$TMP/close-when.out" 2>"$TMP/close-when.err"
+close_status=$?
+set -e
+[ "$close_status" -eq 86 ] || {
+    echo "TEST FALLITO: Chiudi_Quando doveva restituire il segnale 86 (ricevuto $close_status)"
+    cat "$TMP/close-when.err"
+    exit 1
+}
+[ "$(cat "$TMP/close-when.out")" = "timer attivo" ]
+echo "OK: Chiudi_Quando attiva la chiusura temporizzata"
+
+cat > "$TMP/no-close-when.ScriptD" <<'EOF'
+mostra "console persistente"
+EOF
+"$BIN" "$TMP/no-close-when.ScriptD" >"$TMP/no-close-when.out"
+[ "$?" -eq 0 ]
+[ "$(cat "$TMP/no-close-when.out")" = "console persistente" ]
+echo "OK: senza Chiudi_Quando il motore termina normalmente e il launcher mantiene aperta la console"
