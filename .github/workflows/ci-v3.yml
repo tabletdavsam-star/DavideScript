@@ -7,50 +7,25 @@ on:
   pull_request:
     branches:
       - V3.0.0
+  workflow_dispatch:
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install compiler
+        if: matrix.compiler == 'clang++'
+        run: sudo apt-get update && sudo apt-get install -y clang
+
       - name: Build native engine
-        run: g++ -std=c++17 -O2 -Wall -Wextra davidescript.cpp -o DavideScript
-      - name: Test plugin loading
-        shell: bash
-        run: |
-          mkdir -p test_plugins/p1 test_plugins/p2 test_plugins/p3 test_plugins/p4 test_plugins/p5 test_plugins/p6
-          for n in 1 2 3 4 5 6; do
-            printf 'funzione plugin_%s() { ritorna %s }\n' "$n" "$n" > "test_plugins/p$n/main.ScriptD"
-          done
-          cat > test_five.ScriptD <<'EOF'
-          usa_plugin "test_plugins/p1"
-          usa_plugin "test_plugins/p2"
-          usa_plugin "test_plugins/p3"
-          usa_plugin "test_plugins/p4"
-          usa_plugin "test_plugins/p5"
-          mostra plugin_5()
-          EOF
-          ./DavideScript test_five.ScriptD > output.txt
-          grep -q '^5$' output.txt
-          cat > test_six.ScriptD <<'EOF'
-          usa_plugin "test_plugins/p1"
-          usa_plugin "test_plugins/p2"
-          usa_plugin "test_plugins/p3"
-          usa_plugin "test_plugins/p4"
-          usa_plugin "test_plugins/p5"
-          usa_plugin "test_plugins/p6"
-          EOF
-          if ./DavideScript test_six.ScriptD >six.out 2>six.err; then
-            echo "The sixth plugin should have been rejected"
-            exit 1
-          fi
-          grep -q 'limite massimo di 5 plugin' six.err
-          cat > test_late.ScriptD <<'EOF'
-          mostra "prima"
-          usa_plugin "test_plugins/p1"
-          EOF
-          if ./DavideScript test_late.ScriptD >late.out 2>late.err; then
-            echo "A plugin declared after code should have been rejected"
-            exit 1
-          fi
-          grep -q "usa_plugin deve comparire all'inizio" late.err
+        run: ${{ matrix.compiler }} -std=c++17 -O2 -Wall -Wextra -pedantic davidescript.cpp -o DavideScript
+
+      - name: Run regression and plugin tests
+        run: sh test_native.sh
