@@ -36,7 +36,18 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
+#pragma comment(lib, "Ws2_32.lib")
+#else
+#include <arpa/inet.h>
+#include <cerrno>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <unistd.h>
 #endif
 
 namespace ds {
@@ -268,7 +279,135 @@ static void runImported(const std::string&path,std::shared_ptr<Env>env){static t
 static void arity(const std::vector<Value>&a,size_t n,const std::string&name){if(a.size()!=n)throw Error(name+"() richiede "+std::to_string(n)+" argomenti");}
 static std::mt19937_64& rng(){static std::mt19937_64 g((uint64_t)std::chrono::high_resolution_clock::now().time_since_epoch().count());return g;}
 static void builtin(const std::shared_ptr<Env>&e,const std::string&n,Native f){e->define(n,Value(std::move(f)),true);}
+
+#ifdef _WIN32
+using DsSocket = SOCKET;
+static constexpr DsSocket invalidDsSocket = INVALID_SOCKET;
+static void dsCloseSocket(DsSocket s){if(s!=invalidDsSocket)closesocket(s);}
+static bool dsSocketWouldBlock(){int e=WSAGetLastError();return e==WSAEWOULDBLOCK||e==WSAEINPROGRESS;}
+static void dsSetNonBlocking(DsSocket s){u_long mode=1;if(ioctlsocket(s,FIONBIO,&mode)!=0)throw Error("Godot TCP: impossibile configurare il socket (errore "+std::to_string(WSAGetLastError())+")");}
+static void dsInitSockets(){static bool ready=false;if(!ready){WSADATA data{};int e=WSAStartup(MAKEWORD(2,2),&data);if(e!=0)throw Error("Godot TCP: inizializzazione Winsock fallita ("+std::to_string(e)+")");ready=true;}}
+static std::string dsSocketError(){return std::to_string(WSAGetLastError());}
+#else
+using DsSocket = int;
+static constexpr DsSocket invalidDsSocket = -1;
+static void dsCloseSocket(DsSocket s){if(s!=invalidDsSocket)::close(s);}
+static bool dsSocketWouldBlock(){return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINPROGRESS;}
+static void dsSetNonBlocking(DsSocket s){int flags=fcntl(s,F_GETFL,0);if(flags<0||fcntl(s,F_SETFL,flags|O_NONBLOCK)<0)throw Error("Godot TCP: impossibile configurare il socket ("+std::string(std::strerror(errno))+")");}
+static void dsInitSockets(){}
+static std::string dsSocketError(){return std::strerror(errno);}
+#endif
+
+static DsSocket godotListenSocket=invalidDsSocket;
+static DsSocket godotClientSocket=invalidDsSocket;
+static std::string godotReceiveBuffer;
+static void dsCloseGodotClient(){dsCloseSocket(godotClientSocket);godotClientSocket=invalidDsSocket;godotReceiveBuffer.clear();}
+static void dsCloseGodotSockets(){dsCloseGodotClient();dsCloseSocket(godotListenSocket);godotListenSocket=invalidDsSocket;}
+
+static Value dsGodotServerStart(const std::vector<Value>&a){
+    arity(a,1,"ds_tcp_server_avvia");
+    long long port=integer(a[0]);
+    if(port<1||port>65535)throw Error("ds_tcp_server_avvia(): la porta deve essere compresa tra 1 e 65535");
+    dsInitSockets();
+    dsCloseGodotSockets();
+    godotListenSocket=::socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
+    if(godotListenSocket==invalidDsSocket)throw Error("Godot TCP: creazione socket fallita ("+dsSocketError()+")");
+    int reuse=1;
+#ifdef _WIN32
+    setsockopt(godotListenSocket,SOL_SOCKET,SO_REUSEADDR,reinterpret_cast<const char*>(&reuse),sizeof(reuse));
+#else
+    setsockopt(godotListenSocket,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse));
+#endif
+    sockaddr_in address{};
+    address.sin_family=AF_INET;
+    address.sin_port=htons(static_cast<unsigned short>(port));
+    address.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    if(::bind(godotListenSocket,reinterpret_cast<sockaddr*>(&address),sizeof(address))!=0){
+        std::string error=dsSocketError();dsCloseGodotSockets();
+        throw Error("Godot TCP: impossibile aprire 127.0.0.1:"+std::to_string(port)+" ("+error+")");
+    }
+    if(::listen(godotListenSocket,1)!=0){
+        std::string error=dsSocketError();dsCloseGodotSockets();
+        throw Error("Godot TCP: avvio server fallito ("+error+")");
+    }
+    dsSetNonBlocking(godotListenSocket);
+    return Value(true);
+}
+static Value dsGodotConnected(const std::vector<Value>&a){
+    arity(a,0,"ds_tcp_connesso");
+    if(godotClientSocket!=invalidDsSocket)return Value(true);
+    if(godotListenSocket==invalidDsSocket)return Value(false);
+    sockaddr_in clientAddress{};
+#ifdef _WIN32
+    int addressLength=sizeof(clientAddress);
+#else
+    socklen_t addressLength=sizeof(clientAddress);
+#endif
+    DsSocket client=::accept(godotListenSocket,reinterpret_cast<sockaddr*>(&clientAddress),&addressLength);
+    if(client==invalidDsSocket){if(dsSocketWouldBlock())return Value(false);throw Error("Godot TCP: errore durante l'accettazione della connessione ("+dsSocketError()+")");}
+    godotClientSocket=client;
+    godotReceiveBuffer.clear();
+    return Value(true);
+}
+static Value dsGodotSend(const std::vector<Value>&a){
+    arity(a,1,"ds_tcp_invia");
+    if(godotClientSocket==invalidDsSocket)throw Error("Godot TCP: Godot non è connesso");
+    std::string message=str(a[0]);
+    if(message.find('\n')!=std::string::npos)throw Error("Godot TCP: il messaggio non può contenere ritorni a capo");
+    message.push_back('\n');
+    size_t sent=0;
+    while(sent<message.size()){
+#ifdef _WIN32
+        int n=::send(godotClientSocket,message.data()+sent,static_cast<int>(message.size()-sent),0);
+#else
+#ifdef MSG_NOSIGNAL
+        ssize_t n=::send(godotClientSocket,message.data()+sent,message.size()-sent,MSG_NOSIGNAL);
+#else
+        ssize_t n=::send(godotClientSocket,message.data()+sent,message.size()-sent,0);
+#endif
+#endif
+        if(n<=0){std::string error=dsSocketError();dsCloseGodotClient();throw Error("Godot TCP: invio fallito ("+error+")");}
+        sent+=static_cast<size_t>(n);
+    }
+    return Value(true);
+}
+static Value dsGodotReceive(const std::vector<Value>&a){
+    arity(a,0,"ds_tcp_ricevi");
+    if(godotClientSocket==invalidDsSocket)return Value();
+    fd_set readSet;FD_ZERO(&readSet);FD_SET(godotClientSocket,&readSet);
+    timeval timeout{};timeout.tv_sec=0;timeout.tv_usec=0;
+#ifdef _WIN32
+    int ready=select(0,&readSet,nullptr,nullptr,&timeout);
+#else
+    int ready=select(godotClientSocket+1,&readSet,nullptr,nullptr,&timeout);
+#endif
+    if(ready<0)throw Error("Godot TCP: controllo ricezione fallito ("+dsSocketError()+")");
+    if(ready>0){
+        char buffer[4096];
+#ifdef _WIN32
+        int received=::recv(godotClientSocket,buffer,sizeof(buffer),0);
+#else
+        ssize_t received=::recv(godotClientSocket,buffer,sizeof(buffer),0);
+#endif
+        if(received==0){dsCloseGodotClient();return Value();}
+        if(received<0){if(!dsSocketWouldBlock())throw Error("Godot TCP: ricezione fallita ("+dsSocketError()+")");}
+        else godotReceiveBuffer.append(buffer,static_cast<size_t>(received));
+    }
+    size_t end=godotReceiveBuffer.find('\n');
+    if(end==std::string::npos)return Value();
+    std::string message=godotReceiveBuffer.substr(0,end);
+    godotReceiveBuffer.erase(0,end+1);
+    if(!message.empty()&&message.back()=='\r')message.pop_back();
+    return Value(std::move(message));
+}
+static Value dsGodotClose(const std::vector<Value>&a){arity(a,0,"ds_tcp_chiudi");dsCloseGodotSockets();return Value(true);}
+
 static void install(const std::shared_ptr<Env>&e){
+ builtin(e,"ds_tcp_server_avvia",dsGodotServerStart);
+ builtin(e,"ds_tcp_connesso",dsGodotConnected);
+ builtin(e,"ds_tcp_invia",dsGodotSend);
+ builtin(e,"ds_tcp_ricevi",dsGodotReceive);
+ builtin(e,"ds_tcp_chiudi",dsGodotClose);
  builtin(e,"lunghezza",[](auto&a)->Value{arity(a,1,"lunghezza");if(auto p=std::get_if<std::shared_ptr<List>>(&a[0].data))return Value((double)(*p)->size());if(auto p=std::get_if<std::string>(&a[0].data))return Value((double)p->size());throw Error("lunghezza() richiede testo o lista");});
  builtin(e,"testo",[](auto&a)->Value{arity(a,1,"testo");return Value(str(a[0]));});builtin(e,"numero",[](auto&a)->Value{arity(a,1,"numero");return Value(num(a[0]));});
  builtin(e,"tipo",[](auto&a)->Value{arity(a,1,"tipo");const auto&v=a[0];return Value(isNull(v)?"vuoto":std::holds_alternative<bool>(v.data)?"booleano":std::holds_alternative<double>(v.data)?"numero":std::holds_alternative<std::string>(v.data)?"testo":std::holds_alternative<std::shared_ptr<List>>(v.data)?"lista":"funzione");});
