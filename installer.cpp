@@ -883,7 +883,7 @@ static bool PerformInstallation() {
                 const std::wstring commandProcessor =
                     Join(systemDir, L"cmd.exe");
                 const std::wstring commandArguments =
-                    L"/K \"\"" + enginePath + L"\"\"";
+                    L"/K cd /d \"" + g_installDir + L"\" & echo DavideScript 3.0.0 - guida: DavideScript.exe --help";
 
                 bool shortcutOk = CreateShortcut(
                     Join(folder, L"DavideScript.lnk"),
