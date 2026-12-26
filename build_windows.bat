@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 echo ========================================
-echo       DavideScript 1.0 - Native Build
+echo       DavideScript 3.0.0 - Native Build
 echo ========================================
 where cl >nul 2>nul
 if %errorlevel%==0 (
@@ -24,7 +24,9 @@ goto :fail
 :ok
 echo.
 echo Build completata: %CD%\DavideScript.exe
-echo Prova: DavideScript.exe examples\primo_programma.ScriptD
+DavideScript.exe --version
+echo.
+echo Esempio: DavideScript.exe examples\usa_plugin.ScriptD
 pause
 exit /b 0
 :fail
