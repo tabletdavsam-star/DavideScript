@@ -38,7 +38,8 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel
-          ./build/DavideScript --version
+          cp build/DavideScript ./DavideScript
+          ./DavideScript --version
 
       - name: Run regression and plugin tests
         run: sh test_native.sh
