@@ -2,21 +2,27 @@
 
 ### Il tuo linguaggio. Le tue possibilità.
 
-DavideScript è un linguaggio di programmazione indipendente con motore nativo C++17 e file sorgente `.ScriptD`.
+DavideScript è un linguaggio di programmazione indipendente con interprete nativo **C++17** e file sorgente **`.ScriptD`**.
 
-## Motore 3.0.0
+La serie 3.0 introduce il caricamento dei plugin direttamente dal programma, una CLI che termina correttamente dopo l'esecuzione e una distribuzione Windows con installer verificato tramite SHA-256.
 
-- Interprete nativo C++17.
-- Sistema di plugin caricabili direttamente dagli script.
-- Fino a **5 plugin per script**.
-- I plugin possono aggiungere funzioni e procedure all'ambiente dello script.
-- Importazione di moduli e risoluzione dei percorsi rispetto allo script/plugin chiamante.
+## Novità 3.0
 
-## Utilizzare un plugin
+- Motore nativo C++17.
+- Sistema plugin tramite `usa_plugin`.
+- Fino a **5 plugin per ogni esecuzione**.
+- Funzioni dichiarate dai plugin disponibili nello script che li carica.
+- Percorsi relativi risolti rispetto allo script/plugin chiamante.
+- Controlli per plugin mancanti, duplicati, ricorsivi e file con estensione errata.
+- CLI con `--version` e `--help`.
+- Installer Windows con associazione `.ScriptD`, collegamento Start e opzione PATH.
+- Verifica SHA-256 del motore prima dell'installazione.
 
-Un plugin può essere indicato come percorso di una cartella contenente `main.ScriptD`, oppure direttamente come percorso del file `.ScriptD`.
+## Plugin
 
-Esempio di struttura:
+Un plugin è un file `.ScriptD` oppure una cartella che contiene un file chiamato `main.ScriptD`.
+
+Struttura:
 
 ```text
 HelloWorld/
@@ -31,7 +37,7 @@ funzione saluta(nome) {
 }
 ```
 
-Nel programma principale, i plugin devono essere caricati all'inizio, prima di qualsiasi altra istruzione:
+Caricamento nel programma principale:
 
 ```text
 usa_plugin "C:\Users\Davide\Downloads\HelloWorld"
@@ -39,15 +45,64 @@ usa_plugin "C:\Users\Davide\Downloads\HelloWorld"
 saluta("Davide")
 ```
 
-È possibile ripetere `usa_plugin` fino a cinque volte. Il motore segnala un errore se il percorso non esiste, il plugin è già stato caricato, il caricamento è ricorsivo oppure si supera il limite. I plugin eseguono codice: carica soltanto plugin di cui ti fidi.
+Puoi caricare più plugin, fino a cinque:
 
-## Requisiti di sviluppo
+```text
+usa_plugin "plugins/Matematica"
+usa_plugin "plugins/Testo"
+usa_plugin "plugins/Grafica"
+```
 
-- Windows o Linux.
-- Compilatore compatibile con C++17.
-- Sorgenti e strumenti di compilazione del progetto.
+Le istruzioni `usa_plugin` devono stare all'inizio del file, prima delle altre istruzioni. Il caricamento esegue il codice del plugin nell'ambiente del programma: installa o carica soltanto plugin provenienti da fonti fidate. I plugin possono aggiungere funzioni richiamabili, ma non introducono nuove parole chiave o modificano la grammatica del linguaggio.
 
-## Sviluppo
+Vedi [gli esempi plugin](examples/plugins/README.md) e [l'esempio completo](examples/usa_plugin.ScriptD).
+
+## Avvio rapido
+
+### Windows
+
+1. Compila con Visual Studio Build Tools e C++ oppure MinGW-w64:
+   `build_windows.bat`
+2. Esegui:
+   `DavideScript.exe percorso\programma.ScriptD`
+
+### Linux
+
+1. Compila:
+   `./build_linux.sh`
+2. Esegui:
+   `./DavideScript percorso/programma.ScriptD`
+
+### Comandi CLI
+
+- `DavideScript --version` — mostra la versione del motore.
+- `DavideScript --help` — mostra l'aiuto.
+- `DavideScript programma.ScriptD` — esegue uno script.
+
+## Installer Windows
+
+La pipeline di release genera:
+
+- `DavideScript-Setup.exe` — installer guidato.
+- `DavideScript.exe` — motore autonomo.
+- `DavideScript-3.0.0-Windows-x64.zip` — pacchetto portatile con esempi e documentazione.
+- `SHA256SUMS.txt` — checksum dei file distribuiti.
+
+L'installer scarica il motore dalla release GitHub e ne verifica l'hash SHA-256 prima di copiarlo. Non disinstalla automaticamente le versioni precedenti: rimuovi manualmente la vecchia cartella prima di installare una nuova versione, come previsto dal flusso di aggiornamento del progetto.
+
+## Compilazione dai sorgenti
+
+- Compilatore C++17.
+- Windows: MSVC o MinGW-w64.
+- Linux: GCC o Clang.
+
+Script disponibili: `build_windows.bat`, `build_linux.sh`, `run_windows.bat`, `run_linux.sh`.
+
+## Documentazione
+
+- [Dizionario DavideScript 3.0.0](Dizionario_DavideScript_3.0.0.md)
+- [Changelog](CHANGELOG.md)
+- [Esempi](examples/)
 
 DavideScript è un progetto indipendente sviluppato da **PriorBench**.
 
