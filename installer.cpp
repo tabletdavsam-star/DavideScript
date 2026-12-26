@@ -560,7 +560,7 @@ static bool AddInstallDirToUserPath(const std::wstring& directory) {
     LONG query = RegQueryValueExW(key, L"Path", nullptr, &type, nullptr, &bytes);
     std::wstring current;
     if (query == ERROR_SUCCESS && (type == REG_SZ || type == REG_EXPAND_SZ) && bytes) {
-        std::vector<wchar_t> buffer(bytes / sizeof(wchar_t) + 1, L'\\0');
+        std::vector<wchar_t> buffer(bytes / sizeof(wchar_t) + 1, L'\0');
         if (RegQueryValueExW(key, L"Path", nullptr, &type,
             reinterpret_cast<BYTE*>(buffer.data()), &bytes) == ERROR_SUCCESS)
             current.assign(buffer.data());
@@ -571,9 +571,9 @@ static bool AddInstallDirToUserPath(const std::wstring& directory) {
     auto normalize = [](std::wstring value) {
         std::transform(value.begin(), value.end(), value.begin(),
             [](wchar_t ch) { return (wchar_t)towlower(ch); });
-        while (!value.empty() && (value.front() == L' ' || value.front() == L'\\"'))
+        while (!value.empty() && (value.front() == L' ' || value.front() == L'\"'))
             value.erase(value.begin());
-        while (!value.empty() && (value.back() == L' ' || value.back() == L'\\"'))
+        while (!value.empty() && (value.back() == L' ' || value.back() == L'\"'))
             value.pop_back();
         return value;
     };
