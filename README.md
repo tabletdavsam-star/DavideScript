@@ -10,7 +10,7 @@ La serie 3.0 introduce il caricamento dei plugin direttamente dal programma, una
 
 - Motore nativo C++17.
 - Sistema plugin tramite `usa_plugin`.
-- Chiusura temporizzata opzionale della console Windows tramite `Chiudi_Quando Modalità "secondi"`; senza questa istruzione la finestra resta aperta fino alla chiusura manuale.
+- Chiusura temporizzata opzionale della console Windows tramite `chiudi_quando tempo "secondi"`; senza questa istruzione la finestra resta aperta fino alla chiusura manuale.
 - Fino a **5 plugin per ogni esecuzione**.
 - Funzioni dichiarate dai plugin disponibili nello script che li carica.
 - Percorsi relativi risolti rispetto allo script/plugin chiamante.
@@ -87,13 +87,22 @@ I pacchetti Linux pubblicati da questa pipeline sono destinati a **Linux x86_64*
 
 ### Chiusura della console Windows
 
-Per impostazione predefinita, al termine dello script la console resta aperta finché non viene chiusa manualmente. Se vuoi una chiusura automatica, inserisci nel file `.ScriptD`:
+Per impostazione predefinita, al termine dello script la console resta aperta finché non viene chiusa manualmente. La chiusura automatica è facoltativa e usa una sola delle due modalità:
 
+**Timer dall'avvio**
 ```text
-Chiudi_Quando Modalità "30"
+chiudi_quando tempo "30"
 ```
+Il conto alla rovescia parte dall'avvio del motore.
 
-Il conto alla rovescia parte dall'avvio del motore. Il valore è espresso in secondi e può essere fornito anche da una variabile numerica. Senza l'istruzione, la finestra non si chiude automaticamente.
+**Timer attivato da un risultato mostrabile**
+```text
+mostrabile_risultato mostra "Questo script si chiuderà tra 10 secondi"
+chiudi_quando risultato "10"
+```
+`mostrabile_risultato mostra` visualizza il messaggio e registra il testo come risultato. `chiudi_quando risultato "10"` attende un risultato mostrabile che contenga `10`; quando lo trova, avvia un conto alla rovescia di 10 secondi. Il risultato può essere generato prima o dopo la direttiva `chiudi_quando`, purché lo script sia ancora in esecuzione.
+
+Il valore del timer deve essere compreso tra 0 e 31.536.000 secondi. Senza `chiudi_quando`, la finestra non si chiude automaticamente.
 
 ### Comandi CLI
 

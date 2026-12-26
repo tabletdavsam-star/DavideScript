@@ -126,9 +126,9 @@ echo "OK: rifiuto caricamento ricorsivo"
 echo "Tutti i test DavideScript 3.0.0 sono superati."
 
 
-# Chiusura temporizzata: il codice 86 è il segnale riservato al launcher Windows.
+# Chiusura temporizzata dall'avvio: il codice 86 è il segnale del launcher Windows.
 cat > "$TMP/close-when.ScriptD" <<'EOF'
-Chiudi_Quando Modalità "0.05"
+chiudi_quando tempo "0.05"
 mostra "timer attivo"
 EOF
 set +e
@@ -136,12 +136,29 @@ set +e
 close_status=$?
 set -e
 [ "$close_status" -eq 86 ] || {
-    echo "TEST FALLITO: Chiudi_Quando doveva restituire il segnale 86 (ricevuto $close_status)"
+    echo "TEST FALLITO: chiudi_quando tempo doveva restituire il segnale 86 (ricevuto $close_status)"
     cat "$TMP/close-when.err"
     exit 1
 }
 [ "$(cat "$TMP/close-when.out")" = "timer attivo" ]
-echo "OK: Chiudi_Quando attiva la chiusura temporizzata"
+echo "OK: chiudi_quando tempo"
+
+# Chiusura attivata da un risultato mostrabile.
+cat > "$TMP/close-result.ScriptD" <<'EOF'
+mostrabile_risultato mostra "Questo script si chiuderà tra 0.05 secondi"
+chiudi_quando risultato "0.05"
+EOF
+set +e
+"$BIN" "$TMP/close-result.ScriptD" >"$TMP/close-result.out" 2>"$TMP/close-result.err"
+result_status=$?
+set -e
+[ "$result_status" -eq 86 ] || {
+    echo "TEST FALLITO: chiudi_quando risultato doveva restituire 86 (ricevuto $result_status)"
+    cat "$TMP/close-result.err"
+    exit 1
+}
+[ "$(cat "$TMP/close-result.out")" = "Questo script si chiuderà tra 0.05 secondi" ]
+echo "OK: risultato mostrabile avvia il timer"
 
 cat > "$TMP/no-close-when.ScriptD" <<'EOF'
 mostra "console persistente"
@@ -149,4 +166,4 @@ EOF
 "$BIN" "$TMP/no-close-when.ScriptD" >"$TMP/no-close-when.out"
 [ "$?" -eq 0 ]
 [ "$(cat "$TMP/no-close-when.out")" = "console persistente" ]
-echo "OK: senza Chiudi_Quando il motore termina normalmente e il launcher mantiene aperta la console"
+echo "OK: senza chiudi_quando il motore termina normalmente e il launcher mantiene aperta la console"

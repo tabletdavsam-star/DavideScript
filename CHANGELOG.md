@@ -33,7 +33,8 @@ Versione precedente: motore nativo C++17, libreria standard ampliata, gestione a
 
 ## [3.0.0] - Chiusura temporizzata della console
 
-- Aggiunta l'istruzione `Chiudi_Quando Modalità valore` per richiedere la chiusura automatica della finestra Windows dopo il numero di secondi specificato dall'avvio del motore.
+- Aggiunta `chiudi_quando tempo` per avviare il timer dall'inizio dello script.
+- Aggiunti `mostrabile_risultato mostra` e `chiudi_quando risultato` per avviare il timer quando viene generato un risultato mostrabile corrispondente.
 - Senza l'istruzione, la console Windows rimane aperta fino alla chiusura manuale.
 - Aggiornati launcher Windows, associazione dei file `.ScriptD`, README e dizionario ufficiale.
 - Aggiunti test automatici per il comportamento temporizzato e per l'assenza della direttiva.

@@ -79,38 +79,49 @@ NomePlugin.ScriptD
 Non è richiesto un installer separato, una DLL o la modifica dell'eseguibile: il plugin è caricato dal motore già installato.
 
 
-## 6. Chiusura automatica della finestra: `Chiudi_Quando`
+## 6. Chiusura automatica: `chiudi_quando`
 
-**Sintassi**
+L'istruzione `chiudi_quando` configura una sola modalità di chiusura automatica per esecuzione. Le parole chiave e le modalità sono tutte minuscole.
+
+### Modalità `tempo`
 
 ```text
-Chiudi_Quando Modalità "30"
+chiudi_quando tempo "30"
 ```
 
-Imposta un limite di tempo in secondi, calcolato dall'avvio del processo DavideScript. Quando il tempo scade, il motore termina e il launcher Windows chiude la finestra della console.
+Il conto alla rovescia parte dall'avvio del motore, anche se l'istruzione viene incontrata più avanti nel file. Il valore può essere un numero, un testo numerico oppure un'espressione/variabile che restituisce un numero.
 
-- Il valore può essere un numero, un testo numerico oppure un'espressione/variabile che restituisce un numero.
-- Intervallo consentito: da 0 a 31.536.000 secondi (un anno).
-- L'istruzione può comparire nel programma; il conteggio parte comunque dall'avvio del motore, non dal punto in cui viene letta.
-- Può essere dichiarata una sola volta per esecuzione.
-- Se il tempo scade mentre lo script è ancora in esecuzione, il motore viene terminato immediatamente e il launcher chiude la finestra.
-- Se l'istruzione non è presente, il launcher Windows lascia la console aperta anche dopo la fine dello script, finché l'utente non chiude la finestra.
-- `chiudi()` conserva il suo comportamento: termina immediatamente lo script e non attende il timer.
-- Il codice di uscita 86 è riservato internamente al launcher Windows per riconoscere la chiusura temporizzata.
-
-**Esempio**
+### Modalità `risultato`
 
 ```text
-Chiudi_Quando Modalità "30"
-
-mostra "Questa finestra si chiuderà 30 secondi dopo l'avvio."
+mostrabile_risultato mostra "Questo script si chiuderà tra 10 secondi"
+chiudi_quando risultato "10"
 ```
 
-**Valore calcolato**
+- `mostrabile_risultato mostra` è un comando distinto da `mostra`: visualizza il testo e registra quel testo come risultato mostrabile.
+- `chiudi_quando risultato "10"` attende un risultato mostrabile che contenga il testo `10`.
+- Quando viene trovato il risultato, parte un conto alla rovescia di 10 secondi.
+- Il risultato può essere generato prima o dopo `chiudi_quando risultato`, mentre lo script è ancora in esecuzione.
+- Se il risultato non viene mai generato, il motore resta in attesa; `chiudi()` conserva il comportamento di terminazione immediata.
+
+### Regole comuni
+
+- Intervallo consentito: da 0 a 31.536.000 secondi.
+- `chiudi_quando` può essere dichiarato una sola volta per esecuzione.
+- Alla scadenza, il motore restituisce il codice 86, riservato al launcher Windows per chiudere la console.
+- Senza `chiudi_quando`, la finestra della console Windows resta aperta dopo la fine dello script finché l'utente non la chiude manualmente.
+- `mostra` non cambia comportamento e resta indipendente da `mostrabile_risultato`.
+
+**Esempio: timer dall'avvio**
 
 ```text
-sia durata = 45
-Chiudi_Quando Modalità durata
+chiudi_quando tempo "30"
+mostra "La finestra si chiuderà 30 secondi dopo l'avvio."
+```
 
-mostra "Chiusura temporizzata attivata."
+**Esempio: timer attivato da un risultato**
+
+```text
+mostrabile_risultato mostra "Questo script si chiuderà tra 10 secondi"
+chiudi_quando risultato "10"
 ```

@@ -2,6 +2,7 @@
 // File singolo, nessuna dipendenza esterna.
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cmath>
 #include <climits>
 #include <cctype>
@@ -97,7 +98,70 @@ struct Index:Expr{E target,index;Value eval(std::shared_ptr<Env>e)override{Value
 struct Block:Stmt{std::vector<S>x;void run(std::shared_ptr<Env>e)override{auto local=std::make_shared<Env>(e);for(auto&s:x)s->run(local);}};
 static std::optional<double> closeWhenSeconds;
 static std::chrono::steady_clock::time_point scriptStartedAt;
-struct CloseWhenStmt:Stmt{E seconds;void run(std::shared_ptr<Env>e)override{if(closeWhenSeconds)throw Error("Chiudi_Quando può essere dichiarato una sola volta per script");double value=num(seconds->eval(e));if(!std::isfinite(value)||value<0||value>31536000.0)throw Error("Chiudi_Quando: il tempo deve essere compreso tra 0 e 31536000 secondi");closeWhenSeconds=value;const auto deadline=scriptStartedAt+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(value));std::thread([deadline](){std::this_thread::sleep_until(deadline);std::cout.flush();std::cerr.flush();std::_Exit(86);}).detach();}};
+static bool closeWhenConfigured=false;
+static bool closeWhenResultMode=false;
+static std::string closeWhenResultKey;
+static std::mutex closeWhenResultMutex;
+static std::condition_variable closeWhenResultCv;
+static bool closeWhenResultTriggered=false;
+static std::chrono::steady_clock::time_point closeWhenResultAt;
+static std::vector<std::string> mostrabiliResults;
+
+struct CloseWhenStmt:Stmt{
+    std::string mode;
+    E value;
+    void run(std::shared_ptr<Env>e)override{
+        if(closeWhenConfigured)throw Error("chiudi_quando può essere dichiarato una sola volta per script");
+        Value raw=value->eval(e);
+        double seconds=num(raw);
+        if(!std::isfinite(seconds)||seconds<0||seconds>31536000.0)
+            throw Error("chiudi_quando: il tempo deve essere compreso tra 0 e 31536000 secondi");
+        closeWhenConfigured=true;
+        if(mode=="tempo"){
+            closeWhenSeconds=seconds;
+            const auto deadline=scriptStartedAt+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
+            std::thread([deadline](){std::this_thread::sleep_until(deadline);std::cout.flush();std::cerr.flush();std::_Exit(86);}).detach();
+            return;
+        }
+        closeWhenResultMode=true;
+        closeWhenResultKey=str(raw);
+        if(closeWhenResultKey.empty())throw Error("chiudi_quando risultato: il risultato atteso non può essere vuoto");
+        {
+            std::lock_guard<std::mutex> lock(closeWhenResultMutex);
+            for(const auto& result:mostrabiliResults){
+                if(result.find(closeWhenResultKey)!=std::string::npos){
+                    closeWhenResultTriggered=true;
+                    closeWhenResultAt=std::chrono::steady_clock::now();
+                    break;
+                }
+            }
+        }
+        std::thread([seconds](){
+            std::unique_lock<std::mutex> lock(closeWhenResultMutex);
+            closeWhenResultCv.wait(lock,[](){return closeWhenResultTriggered;});
+            const auto deadline=closeWhenResultAt+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
+            lock.unlock();
+            std::this_thread::sleep_until(deadline);
+            std::cout.flush();std::cerr.flush();std::_Exit(86);
+        }).detach();
+    }
+};
+struct MostrabileRisultatoStmt:Stmt{
+    E message;
+    void run(std::shared_ptr<Env>e)override{
+        std::string result=str(message->eval(e));
+        std::cout<<result<<'\\n';
+        {
+            std::lock_guard<std::mutex> lock(closeWhenResultMutex);
+            mostrabiliResults.push_back(result);
+            if(closeWhenResultMode&&!closeWhenResultTriggered&&result.find(closeWhenResultKey)!=std::string::npos){
+                closeWhenResultTriggered=true;
+                closeWhenResultAt=std::chrono::steady_clock::now();
+            }
+        }
+        closeWhenResultCv.notify_all();
+    }
+};
 struct Program:Stmt{std::vector<S>x;void run(std::shared_ptr<Env>e)override{bool codiceIniziato=false;for(auto&s:x){bool plugin=s->isPluginStatement();if(plugin&&codiceIniziato)throw Error("usa_plugin deve comparire all'inizio del file, prima delle altre istruzioni");if(!plugin)codiceIniziato=true;s->run(e);}}};
 struct Define:Stmt{std::string n;E x;bool c;void run(std::shared_ptr<Env>e)override{e->define(n,x->eval(e),c);}};
 struct Show:Stmt{E x;void run(std::shared_ptr<Env>e)override{std::cout<<str(x->eval(e))<<'\n';}};
@@ -133,7 +197,8 @@ class Parser{
  S body(){if(match({K::Lb})){auto b=std::make_shared<Block>();sep();while(!is({K::Rb,K::End})){b->x.push_back(statement());sep();}need(K::Rb,"}");return b;}return statement();}
  static bool assignment(K k){return k==K::Assign||k==K::AddEq||k==K::SubEq||k==K::MulEq||k==K::DivEq;}
 public:explicit Parser(std::vector<Tok>x):t(std::move(x)){}S statement(){
- if(is({K::Id})&&cur().s=="Chiudi_Quando"){take();Tok mode=need(K::Id,"Modalità");if(mode.s!="Modalità")throw Error(std::to_string(mode.line)+":"+std::to_string(mode.col)+": atteso Modalità");auto q=std::make_shared<CloseWhenStmt>();q->seconds=expr();return q;}
+ if(is({K::Id})&&cur().s=="chiudi_quando"){take();Tok mode=need(K::Id,"modalità");if(mode.s!="tempo"&&mode.s!="risultato")throw Error(std::to_string(mode.line)+":"+std::to_string(mode.col)+": modalità non valida: usa tempo o risultato");auto q=std::make_shared<CloseWhenStmt>();q->mode=mode.s;q->value=expr();return q;}
+ if(is({K::Id})&&cur().s=="mostrabile_risultato"){take();Tok action=need(K::Id,"mostra");if(action.s!="mostra")throw Error(std::to_string(action.line)+":"+std::to_string(action.col)+": atteso mostra dopo mostrabile_risultato");auto q=std::make_shared<MostrabileRisultatoStmt>();q->message=expr();return q;}
  if(match({K::Let,K::Const})){bool c=t[i-1].k==K::Const;auto n=need(K::Id,"nome variabile").s;need(K::Assign,"=");auto q=std::make_shared<Define>();q->n=n;q->x=expr();q->c=c;return q;}
  if(match({K::Show})){auto q=std::make_shared<Show>();q->x=expr();return q;}
  if(match({K::If})){need(K::Lp,"(");auto c=expr();need(K::Rp,")");auto q=std::make_shared<If>();q->c=c;q->yes=body();sep();if(match({K::Else})){if(is({K::If})){q->no=statement();}else q->no=body();}return q;}
@@ -654,6 +719,11 @@ int main(int argc,char**argv){
             return 0;
         }
         closeWhenSeconds.reset();
+        closeWhenConfigured=false;
+        closeWhenResultMode=false;
+        closeWhenResultKey.clear();
+        closeWhenResultTriggered=false;
+        mostrabiliResults.clear();
         scriptStartedAt=std::chrono::steady_clock::now();
         currentScriptDir=std::filesystem::absolute(arg).parent_path();
         std::ifstream f(arg,std::ios::binary);
@@ -678,6 +748,14 @@ int main(int argc,char**argv){
         const auto deadline=scriptStartedAt+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(*closeWhenSeconds));
         std::this_thread::sleep_until(deadline);
         return 86; // Reserved for the Windows launcher: close its console window.
+    }
+    if(closeWhenResultMode&&!explicitExit){
+        std::unique_lock<std::mutex> lock(closeWhenResultMutex);
+        closeWhenResultCv.wait(lock,[](){return closeWhenResultTriggered;});
+        const auto deadline=closeWhenResultAt+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(num(Value(closeWhenResultKey))));
+        lock.unlock();
+        std::this_thread::sleep_until(deadline);
+        return 86;
     }
     (void)explicitExit;
     return result;
