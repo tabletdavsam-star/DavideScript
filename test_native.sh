@@ -84,4 +84,43 @@ fi
 grep -q 'plugin già caricato' "$TMP/duplicate.err"
 echo "OK: rifiuto plugin duplicato"
 
+cat > "$TMP/direct.ScriptD" <<EOF
+funzione diretta() { ritorna "file" }
+EOF
+cat > "$TMP/direct-main.ScriptD" <<EOF
+usa_plugin "$TMP/direct.ScriptD"
+mostra diretta()
+EOF
+[ "$("$BIN" "$TMP/direct-main.ScriptD")" = "file" ]
+echo "OK: caricamento plugin da file singolo"
+
+mkdir -p "$TMP/nested1" "$TMP/nested2"
+cat > "$TMP/nested2/main.ScriptD" <<EOF
+funzione seconda() { ritorna 2 }
+EOF
+cat > "$TMP/nested1/main.ScriptD" <<EOF
+usa_plugin "../nested2"
+funzione prima() { ritorna 1 }
+EOF
+cat > "$TMP/nested-main.ScriptD" <<EOF
+usa_plugin "$TMP/nested1"
+mostra prima() + seconda()
+EOF
+[ "$("$BIN" "$TMP/nested-main.ScriptD")" = "3" ]
+echo "OK: caricamento plugin annidato"
+
+mkdir -p "$TMP/recursive"
+cat > "$TMP/recursive/main.ScriptD" <<EOF
+usa_plugin "."
+EOF
+cat > "$TMP/recursive-main.ScriptD" <<EOF
+usa_plugin "$TMP/recursive"
+EOF
+if "$BIN" "$TMP/recursive-main.ScriptD" >"$TMP/recursive.out" 2>"$TMP/recursive.err"; then
+    echo "TEST FALLITO: caricamento ricorsivo doveva essere rifiutato"
+    exit 1
+fi
+grep -q 'caricamento ricorsivo del plugin' "$TMP/recursive.err"
+echo "OK: rifiuto caricamento ricorsivo"
+
 echo "Tutti i test DavideScript 3.0.0 sono superati."
