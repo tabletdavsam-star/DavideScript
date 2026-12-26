@@ -96,7 +96,11 @@ L'installer scarica il motore dalla release GitHub e ne verifica l'hash SHA-256 
 - Windows: MSVC o MinGW-w64.
 - Linux: GCC o Clang.
 
-Script disponibili: `build_windows.bat`, `build_linux.sh`, `run_windows.bat`, `run_linux.sh`.
+Script disponibili: `build_windows.bat`, `build_linux.sh`, `run_windows.bat`, `run_linux.sh`. È disponibile anche `CMakeLists.txt` per generare una build con CMake.
+
+## Test automatici
+
+Dopo aver compilato il motore su Linux o in un ambiente POSIX, esegui `sh test_native.sh` per verificare CLI, esempi, caricamento plugin, limite massimo, ordine e duplicati. Le pipeline GitHub Actions verificano il motore con GCC, Clang e MSVC.
 
 ## Documentazione
 
