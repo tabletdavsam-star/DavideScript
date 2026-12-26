@@ -586,7 +586,7 @@ int main(int argc,char**argv){
             std::cout<<"DavideScript 3.0.0\n"
                      <<"Esegui uno script: DavideScript <programma.ScriptD>\n"
                      <<"Versione: DavideScript --version\n"
-                     <<"Plugin: usa_plugin \\"percorso\\" all'inizio del file\n";
+                     <<"Plugin: usa_plugin percorso (tra virgolette) all'inizio del file\n";
             return 0;
         }
         currentScriptDir=std::filesystem::absolute(arg).parent_path();
