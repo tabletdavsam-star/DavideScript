@@ -78,8 +78,11 @@ try:
             client = socket.create_connection(("127.0.0.1", port), timeout=1)
             break
         except OSError:
-            if process.poll() is not None or time.monotonic() >= deadline:
-                raise RuntimeError("DavideScript non ha aperto il server TCP")
+            if process.poll() is not None:
+                output, error = process.communicate()
+                raise RuntimeError("DavideScript è terminato prima della connessione. Output: %s Errore: %s" % (output, error))
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Timeout: DavideScript non ha aperto il server TCP")
             time.sleep(0.05)
     client.sendall(b"PING_DA_GODOT\n")
     response = b""
