@@ -28,8 +28,8 @@ echo "OK: caricamento plugin da cartella"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$TMP"/p{1,2,3,4,5,6}
 for n in 1 2 3 4 5 6; do
+    mkdir -p "$TMP/p$n"
     printf 'funzione plugin_%s() { ritorna %s }\n' "$n" "$n" > "$TMP/p$n/main.ScriptD"
 done
 
