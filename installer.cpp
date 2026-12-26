@@ -336,6 +336,21 @@ static bool SetRegString(
     return result == ERROR_SUCCESS;
 }
 
+static bool WriteTextFile(const std::wstring& path, const std::string& content) {
+    HANDLE file = CreateFileW(
+        path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, nullptr
+    );
+    if (file == INVALID_HANDLE_VALUE) return false;
+
+    DWORD written = 0;
+    const DWORD size = static_cast<DWORD>(content.size());
+    const bool ok = WriteFile(file, content.data(), size, &written, nullptr) &&
+                    written == size;
+    CloseHandle(file);
+    return ok;
+}
+
 // ============================================================
 // PATH UTENTE
 // ============================================================
@@ -677,6 +692,8 @@ static bool PerformInstallation() {
 
     std::wstring iconPath =
         Join(g_installDir, L"davidescript.ico");
+    std::wstring launcherPath =
+        Join(g_installDir, L"DavideScript-Open.bat");
 
     auto cleanup = [&]() {
         DeleteFileW(engineTemp.c_str());
@@ -781,6 +798,19 @@ static bool PerformInstallation() {
         return false;
     }
 
+    const std::string launcherContents =
+        "@echo off\\r\\n"
+        "setlocal\\r\\n"
+        "\\"%~dp0DavideScript.exe\\" \\"%~1\\"\\r\\n"
+        "set \\"DS_EXIT=%ERRORLEVEL%\\"\\r\\n"
+        "if \\"%DS_EXIT%\\"==\\"86\\" exit\\r\\n"
+        "exit /b %DS_EXIT%\\r\\n";
+    if (!WriteTextFile(launcherPath, launcherContents)) {
+        g_error = L"Impossibile installare il launcher dei file .ScriptD.";
+        cleanup();
+        return false;
+    }
+
     cleanup();
 
     UpdateProgress(92);
@@ -820,7 +850,7 @@ static bool PerformInstallation() {
                 L"Software\\Classes\\" + progId +
                 L"\\shell\\open\\command",
                 nullptr,
-                L"cmd.exe /D /K \"\"" + enginePath + L"\" \"%1\" & if errorlevel 86 if not errorlevel 87 exit\""
+                L"cmd.exe /D /K \\"\\"" + launcherPath + L"\\" \\"%1\\"\\""
             );
 
         if (!registryOk) {
