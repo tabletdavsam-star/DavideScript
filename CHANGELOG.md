@@ -1,27 +1,31 @@
-[2.1.0] — In sviluppo
+# Changelog DavideScript
 
-Aggiunto
+## [3.0.0] — Sviluppo
 
-Ampliamento delle capacità del linguaggio.
+### Motore
+- Aggiornamento dell'identità e della versione del motore a 3.0.0.
+- Gestione dell'esecuzione CLI: il processo termina al termine dello script invece di rimanere bloccato su Windows.
+- Contesto dei plugin isolato per ogni esecuzione.
+- Controlli su percorsi mancanti, plugin duplicati e caricamenti ricorsivi.
 
-Nuovi sistemi di controllo del flusso.
+### Plugin
+- Nuova istruzione `usa_plugin "percorso"`.
+- Caricamento da un file `.ScriptD` o da una cartella contenente `main.ScriptD`.
+- Massimo cinque plugin per esecuzione.
+- Le funzioni dichiarate dai plugin sono disponibili nello stesso ambiente dello script principale.
+- Percorsi relativi risolti rispetto allo script o al plugin che li carica.
 
-Miglioramenti alla gestione dei dati.
+### Installer e distribuzione
+- Installer allineato alla versione 3.0.0.
+- Verifica SHA-256 del motore scaricato.
+- Opzione per aggiungere la cartella di installazione al PATH utente.
+- Pipeline Windows per motore, installer e pacchetto portatile.
+- Workflow di pubblicazione release con checksum.
 
-Nuove possibilità di organizzazione dei programmi.
+### Strumenti e documentazione
+- Aggiornati gli script di compilazione Windows e Linux.
+- Aggiornate le istruzioni d'uso e la documentazione plugin.
+- Aggiunti esempi e test automatici per il limite di cinque plugin.
 
-Gestione avanzata degli errori.
-
-Supporto all'organizzazione del codice in più file.
-
-Miglioramenti alla gestione dei parametri delle funzioni.
-
-Migliorato
-
-Struttura interna dell'interprete.
-
-Leggibilità e semplicità del linguaggio.
-
-Estensibilità del motore.
-
-Gestione delle operazioni sui dati.# Changelog DavideScript
+## [2.1.0]
+Versione precedente: motore nativo C++17, libreria standard ampliata, gestione avanzata del flusso e importazione di moduli.
