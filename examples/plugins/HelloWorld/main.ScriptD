@@ -1,0 +1,3 @@
+funzione saluta(nome) {
+    mostra "Ciao, " + nome + "!"
+}
