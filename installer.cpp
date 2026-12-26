@@ -16,6 +16,7 @@
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
+#include <cwctype>
 
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "bcrypt.lib")
@@ -34,17 +35,16 @@
 #endif
 
 // ============================================================
-// CONFIGURAZIONE
+// CONFIGURAZIONE BUILD
+// installer_build_config.h è generato dalla pipeline release.
 // ============================================================
 
-static const wchar_t* ENGINE_URL =
-    L"https://github.com/tabletdavsam-star/DavideScript/releases/download/v1.0.0-dev1/DavideScript.exe";
+#include "installer_build_config.h"
 
+static const wchar_t* ENGINE_URL = DAVIDESCRIPT_ENGINE_URL;
 static const wchar_t* ICON_URL =
-    L"https://raw.githubusercontent.com/tabletdavsam-star/DavideScript/main/davidescript.ico";
-
-static const char* EXPECTED_SHA256 =
-    "52ae6441cfb2111f97bbb5dbec071d95561aade6d8409b6431ed272b231fdb56";
+    L"https://raw.githubusercontent.com/tabletdavsam-star/DavideScript/V3.0.0/davidescript.ico";
+static const char* EXPECTED_SHA256 = DAVIDESCRIPT_EXPECTED_SHA256;
 
 // ============================================================
 // ID CONTROLLI
@@ -58,7 +58,8 @@ enum {
     ID_ASSOCIATION,
     ID_SHORTCUT,
     ID_PROGRESS,
-    ID_FOLDER
+    ID_FOLDER,
+    ID_PATH
 };
 
 // ============================================================
@@ -78,6 +79,7 @@ static HWND g_browse = nullptr;
 
 static HWND g_association = nullptr;
 static HWND g_shortcut = nullptr;
+static HWND g_path = nullptr;
 
 static HWND g_summary = nullptr;
 static HWND g_progress = nullptr;
@@ -92,6 +94,7 @@ static std::wstring g_error;
 
 static bool g_doAssociation = true;
 static bool g_doShortcut = true;
+static bool g_doPath = true;
 
 // ============================================================
 // UTILITÀ
@@ -705,6 +708,7 @@ static void UpdatePage() {
 
     ShowControl(g_association, g_page == 2);
     ShowControl(g_shortcut, g_page == 2);
+    ShowControl(g_path, g_page == 2);
 
     ShowControl(g_summary, g_page == 3);
 
@@ -921,7 +925,7 @@ static bool PerformInstallation() {
 
     std::string actual = Sha256(engineTemp);
 
-    if (actual.empty() ||
+    if (!EXPECTED_SHA256[0] || actual.empty() ||
         actual != EXPECTED_SHA256) {
         g_error =
             L"Verifica SHA-256 non superata.\n\n"
@@ -1060,6 +1064,16 @@ static bool PerformInstallation() {
         }
     }
 
+    UpdateProgress(94);
+
+    if (g_doPath) {
+        SetWindowTextW(g_status, L"Aggiornamento del PATH utente...");
+        if (!AddInstallDirToUserPath(g_installDir)) {
+            g_error = L"Impossibile aggiornare il PATH utente.";
+            return false;
+        }
+    }
+
     UpdateProgress(96);
 
     // Collegamento menu Start
@@ -1170,6 +1184,9 @@ static void StartInstallation() {
             0,
             0
         ) == BST_CHECKED;
+
+    g_doPath =
+        SendMessageW(g_path, BM_GETCHECK, 0, 0) == BST_CHECKED;
 
     g_error.clear();
     g_cancelRequested = false;
@@ -1468,6 +1485,14 @@ static bool CreateWizard(HINSTANCE instance) {
         0
     );
 
+    g_path = CreateControl(
+        L"BUTTON",
+        L"Aggiungi DavideScript al PATH utente",
+        BS_AUTOCHECKBOX,
+        25, 275, 550, 25, ID_PATH
+    );
+    SendMessageW(g_path, BM_SETCHECK, BST_CHECKED, 0);
+
     // Riepilogo
     g_summary = CreateControl(
         L"STATIC",
@@ -1529,6 +1554,7 @@ static bool CreateWizard(HINSTANCE instance) {
         g_browse,
         g_association,
         g_shortcut,
+        g_path,
         g_summary,
         g_status,
         g_back,
