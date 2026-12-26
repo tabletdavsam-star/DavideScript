@@ -1,0 +1,93 @@
+name: DavideScript 3.0 - Linux Packages
+
+on:
+  push:
+    branches:
+      - V3.0.0
+    paths:
+      - "davidescript.cpp"
+      - "CMakeLists.txt"
+      - "build_linux.sh"
+      - "test_native.sh"
+      - "linux/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "VERSION.txt"
+      - "Dizionario_DavideScript_3.0.0.md"
+      - "examples/**"
+      - ".github/workflows/build-linux-packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-packages:
+    name: Build Linux x86_64 packages
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake dpkg-dev
+
+      - name: Compile native engine
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+          ./build/DavideScript --version
+
+      - name: Run regression and plugin tests
+        run: sh test_native.sh
+
+      - name: Prepare Debian package
+        run: |
+          set -eu
+          PKG="dist/deb/davidescript_3.0.0_amd64"
+          install -D -m 755 build/DavideScript "$PKG/usr/bin/DavideScript"
+          install -D -m 644 README.md "$PKG/usr/share/doc/davidescript/README.md"
+          install -m 644 CHANGELOG.md VERSION.txt Dizionario_DavideScript_3.0.0.md "$PKG/usr/share/doc/davidescript/"
+          cp -R examples "$PKG/usr/share/davidescript/"
+          mkdir -p "$PKG/DEBIAN"
+          cat > "$PKG/DEBIAN/control" <<'CONTROL'
+          Package: davidescript
+          Version: 3.0.0
+          Section: devel
+          Priority: optional
+          Architecture: amd64
+          Maintainer: PriorBench
+          Description: Interprete nativo del linguaggio DavideScript
+           Motore C++17 per eseguire programmi .ScriptD.
+          CONTROL
+          dpkg-deb --build --root-owner-group "$PKG" dist/DavideScript-3.0.0-linux-amd64.deb
+
+      - name: Prepare portable archive
+        run: |
+          set -eu
+          ROOT="dist/DavideScript-3.0.0-linux-x86_64"
+          mkdir -p "$ROOT/bin" "$ROOT/examples"
+          install -m 755 build/DavideScript "$ROOT/bin/DavideScript"
+          install -m 755 linux/install.sh "$ROOT/install.sh"
+          install -m 755 linux/uninstall.sh "$ROOT/uninstall.sh"
+          install -m 644 README.md CHANGELOG.md VERSION.txt Dizionario_DavideScript_3.0.0.md linux/README.md "$ROOT/"
+          cp -R examples/. "$ROOT/examples/"
+          tar -C dist -czf dist/DavideScript-3.0.0-linux-x86_64.tar.gz DavideScript-3.0.0-linux-x86_64
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd dist
+          sha256sum DavideScript-3.0.0-linux-amd64.deb DavideScript-3.0.0-linux-x86_64.tar.gz > SHA256SUMS-linux.txt
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: DavideScript-3.0.0-Linux-x86_64
+          path: |
+            dist/DavideScript-3.0.0-linux-amd64.deb
+            dist/DavideScript-3.0.0-linux-x86_64.tar.gz
+            dist/SHA256SUMS-linux.txt
+          if-no-files-found: error
+          retention-days: 30
