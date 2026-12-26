@@ -721,18 +721,16 @@ static bool PerformInstallation() {
         return false;
     }
 
-    if (g_doAssociation) {
-        SetWindowTextW(
-            g_status,
-            L"Estrazione dell'icona..."
-        );
+    SetWindowTextW(
+        g_status,
+        L"Estrazione dell'icona..."
+    );
 
-        if (!ExtractResourceToFile(102, iconTemp)) {
-            cleanup();
-            return false;
-        }
-        UpdateProgress(85);
+    if (!ExtractResourceToFile(102, iconTemp)) {
+        cleanup();
+        return false;
     }
+    UpdateProgress(85);
 
     if (IsCancelled()) {
         cleanup();
@@ -771,18 +769,16 @@ static bool PerformInstallation() {
         return false;
     }
 
-    if (g_doAssociation) {
-        if (!CopyFileW(
-            iconTemp.c_str(),
-            iconPath.c_str(),
-            FALSE
-        )) {
-            g_error =
-                L"Impossibile installare l'icona.";
+    if (!CopyFileW(
+        iconTemp.c_str(),
+        iconPath.c_str(),
+        FALSE
+    )) {
+        g_error =
+            L"Impossibile installare l'icona.";
 
-            cleanup();
-            return false;
-        }
+        cleanup();
+        return false;
     }
 
     cleanup();
@@ -894,9 +890,7 @@ static bool PerformInstallation() {
                     commandProcessor,
                     commandArguments,
                     g_installDir,
-                    g_doAssociation
-                        ? iconPath
-                        : enginePath
+                    iconPath
                 );
 
                 if (initialized) {
