@@ -1,7 +1,9 @@
 DavideScript 3.0.0
 Engine: Native C++17
-Platform: Windows x64, Linux x64 (source build)
+Platform: Windows x64, Linux x86_64 (binary packages), Android (planned)
 Plugin system: ScriptD modules (maximum 5 per script)
 Plugin entry point: main.ScriptD
-Installer: Windows wizard with UAC administrator elevation and SHA-256 verification
+Windows installer: Custom wizard with UAC elevation and SHA-256 verification
+Linux packages: Debian amd64 (.deb), portable x86_64 (.tar.gz)
+Linux portable install: install.sh / uninstall.sh (user-local by default)
 Source extension: .ScriptD
