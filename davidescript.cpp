@@ -100,6 +100,7 @@ static std::optional<double> closeWhenSeconds;
 static std::chrono::steady_clock::time_point scriptStartedAt;
 static bool closeWhenConfigured=false;
 static bool closeWhenResultMode=false;
+static double closeWhenResultSeconds=0.0;
 static std::string closeWhenResultKey;
 static std::mutex closeWhenResultMutex;
 static std::condition_variable closeWhenResultCv;
@@ -126,6 +127,7 @@ struct CloseWhenStmt:Stmt{
         }
         closeWhenResultMode=true;
         closeWhenResultKey=str(raw);
+        closeWhenResultSeconds=seconds;
         if(closeWhenResultKey.empty())throw Error("chiudi_quando risultato: il risultato atteso non può essere vuoto");
         {
             std::lock_guard<std::mutex> lock(closeWhenResultMutex);
@@ -723,6 +725,7 @@ int main(int argc,char**argv){
         closeWhenSeconds.reset();
         closeWhenConfigured=false;
         closeWhenResultMode=false;
+        closeWhenResultSeconds=0.0;
         closeWhenResultKey.clear();
         closeWhenResultTriggered=false;
         mostrabiliResults.clear();
@@ -754,7 +757,7 @@ int main(int argc,char**argv){
     if(closeWhenResultMode&&!explicitExit){
         std::unique_lock<std::mutex> lock(closeWhenResultMutex);
         closeWhenResultCv.wait(lock,[](){return closeWhenResultTriggered;});
-        const auto deadline=closeWhenResultAt+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(num(Value(closeWhenResultKey))));
+        const auto deadline=closeWhenResultAt+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(closeWhenResultSeconds));
         lock.unlock();
         std::this_thread::sleep_until(deadline);
         return 86;
