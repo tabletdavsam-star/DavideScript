@@ -19,6 +19,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -564,7 +565,64 @@ return Value(tm.tm_yday+1);});
 
  e->define("PI",Value(3.141592653589793),true);e->define("E",Value(2.718281828459045),true);e->define("VER",Value("3.0.0"),true);
 }
+
+struct MobileRunResult { std::string output; std::string error; int exitCode=0; };
+static std::mutex mobileExecutionMutex;
+
+// Entry point shared by desktop and Android: the same lexer, parser, environment and runtime.
+MobileRunResult executeSource(const std::string& source, const std::string& scriptPath) {
+    std::lock_guard<std::mutex> lock(mobileExecutionMutex);
+    MobileRunResult result;
+    std::ostringstream capturedOut, capturedErr;
+    auto* oldOut = std::cout.rdbuf(capturedOut.rdbuf());
+    auto* oldErr = std::cerr.rdbuf(capturedErr.rdbuf());
+    try {
+        std::filesystem::path p = scriptPath.empty()
+            ? std::filesystem::current_path() / "main.ScriptD"
+            : std::filesystem::absolute(scriptPath);
+        currentScriptDir = p.parent_path();
+        Lexer lexer(source);
+        Parser parser(lexer.scan());
+        S program = parser.parse();
+        auto env = std::make_shared<Env>();
+        install(env);
+        PluginContextScope pluginScope;
+        program->run(env);
+    } catch (ExitFlow& x) {
+        result.exitCode = x.code;
+    } catch (ReturnFlow&) {
+        result.exitCode = 1;
+        capturedErr << "Errore DavideScript: ritorna fuori da una funzione\\n";
+    } catch (BreakFlow&) {
+        result.exitCode = 1;
+        capturedErr << "Errore DavideScript: rompi fuori da un ciclo\\n";
+    } catch (ContinueFlow&) {
+        result.exitCode = 1;
+        capturedErr << "Errore DavideScript: continua fuori da un ciclo\\n";
+    } catch (const std::exception& x) {
+        result.exitCode = 1;
+        capturedErr << "Errore DavideScript: " << x.what() << '\\n';
+    }
+    std::cout.rdbuf(oldOut);
+    std::cerr.rdbuf(oldErr);
+    result.output = capturedOut.str();
+    result.error = capturedErr.str();
+    return result;
 }
+
+std::string validateSource(const std::string& source) {
+    try {
+        Lexer lexer(source);
+        Parser parser(lexer.scan());
+        (void)parser.parse();
+        return {};
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+}
+
+}
+#ifndef DAVIDESCRIPT_NO_MAIN
 int main(int argc,char**argv){
     using namespace ds;
     int result=0;
@@ -611,3 +669,5 @@ int main(int argc,char**argv){
     (void)explicitExit;
     return result;
 }
+
+#endif
