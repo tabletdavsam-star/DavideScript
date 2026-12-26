@@ -29,7 +29,6 @@ jobs:
           @"
           #pragma once
           #define DAVIDESCRIPT_VERSION L"3.0.0"
-          #define DAVIDESCRIPT_ENGINE_URL L"https://github.com/tabletdavsam-star/DavideScript/releases/download/v3.0.0/DavideScript.exe"
           #define DAVIDESCRIPT_EXPECTED_SHA256 "$hash"
           "@ | Set-Content -Path installer_build_config.h -Encoding ascii
 
