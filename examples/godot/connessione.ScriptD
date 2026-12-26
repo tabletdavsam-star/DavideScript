@@ -4,7 +4,7 @@ mostra "Avvio del server per Godot..."
 godot_avvia(4242)
 mostra "In attesa che Godot si colleghi a 127.0.0.1:4242"
 
-finche non godot_connesso() {
+finche (non godot_connesso()) {
     attendi(50)
 }
 
@@ -12,7 +12,7 @@ mostra "Godot è connesso!"
 godot_invia("CIAO_DA_DAVIDESCRIPT")
 
 sia risposta = vuoto
-finche risposta == vuoto {
+finche (risposta == vuoto) {
     risposta = godot_ricevi()
     attendi(10)
 }
