@@ -26,6 +26,7 @@ import java.io.File
 
 private data class ProjectFile(val file: File, val relativePath: String)
 
+@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
     private val engine by lazy { NativeEngine() }
     private val workspace by lazy { File(filesDir, "workspace").apply { mkdirs() } }
@@ -60,8 +61,8 @@ class MainActivity : ComponentActivity() {
             val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                 uri?.let { selected ->
                     runCatching {
-                        val target = File(workspace, "imported/${System.currentTimeMillis()}-${queryName(selected)}").apply { parentFile?.mkdirs() }
-                        contentResolver.openInputStream(selected)?.use { input -> target.outputStream().use(input::copyTo) }
+                        val target = File(workspace, "imported/${System.currentTimeMillis()}-${safeName(queryName(selected))}").apply { parentFile?.mkdirs() }
+                        contentResolver.openInputStream(selected)?.use { input -> target.outputStream().use { out -> input.copyTo(out) } }
                         projectDir = target.parentFile
                         refreshFiles()
                         openInternalFile(target)
@@ -82,7 +83,7 @@ class MainActivity : ComponentActivity() {
                         projectDir = destination
                         refreshFiles()
                         val main = File(destination, "main.ScriptD")
-                        val first = if (main.isFile) main else files.firstOrNull { it.file.extension.equals("ScriptD", true) }?.file
+                        val first = if (main.isFile) main else destination.walkTopDown().firstOrNull { it.isFile && it.extension.equals("ScriptD", true) }
                         if (first != null && first.isFile) openInternalFile(first)
                         else { currentFile = null; code = ""; output = "Progetto importato. Crea o apri un file .ScriptD." }
                     }.onFailure { output = "Importazione progetto non riuscita: ${it.message}" }
@@ -244,7 +245,7 @@ class MainActivity : ComponentActivity() {
                 copyDocumentTree(child, dir)
             } else if (child.isFile) {
                 val out = File(destination, name)
-                contentResolver.openInputStream(child.uri)?.use { input -> out.outputStream().use(input::copyTo) }
+                contentResolver.openInputStream(child.uri)?.use { input -> out.outputStream().use { output -> input.copyTo(output) } }
             }
         }
     }
@@ -258,7 +259,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 val target = destination.findFile(item.name) ?: destination.createFile("application/octet-stream", item.name)
                     ?: error("Impossibile creare il file ${item.name}")
-                contentResolver.openOutputStream(target.uri, "wt")?.use { out -> item.inputStream().use { it.copyTo(out) } }
+                contentResolver.openOutputStream(target.uri, "wt")?.use { out -> item.inputStream().use { input -> input.copyTo(out) } }
             }
         }
     }
