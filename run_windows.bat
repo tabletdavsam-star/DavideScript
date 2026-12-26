@@ -12,5 +12,5 @@ if not exist DavideScript.exe (
   pause
   exit /b 1
 )
-DavideScript.exe "%~1"
-if errorlevel 1 pause
+rem Keep the console open after script completion without a pause prompt.
+cmd.exe /K ""%~dp0DavideScript.exe" "%~1""

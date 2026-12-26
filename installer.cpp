@@ -404,6 +404,8 @@ static bool AddInstallDirToUserPath(const std::wstring& directory) {
 static bool CreateShortcut(
     const std::wstring& link,
     const std::wstring& target,
+    const std::wstring& arguments,
+    const std::wstring& workingDirectory,
     const std::wstring& icon
 ) {
     IShellLinkW* shellLink = nullptr;
@@ -419,15 +421,8 @@ static bool CreateShortcut(
     if (FAILED(hr)) return false;
 
     shellLink->SetPath(target.c_str());
-
-    size_t pos = target.find_last_of(L"\\/");
-
-    if (pos != std::wstring::npos) {
-        shellLink->SetWorkingDirectory(
-            target.substr(0, pos).c_str()
-        );
-    }
-
+    shellLink->SetArguments(arguments.c_str());
+    shellLink->SetWorkingDirectory(workingDirectory.c_str());
     shellLink->SetIconLocation(icon.c_str(), 0);
 
     IPersistFile* persist = nullptr;
@@ -829,7 +824,7 @@ static bool PerformInstallation() {
                 L"Software\\Classes\\" + progId +
                 L"\\shell\\open\\command",
                 nullptr,
-                L"\"" + enginePath + L"\" \"%1\""
+                L"cmd.exe /K \"\"" + enginePath + L"\" \"%1\"\""
             );
 
         if (!registryOk) {
@@ -879,9 +874,26 @@ static bool PerformInstallation() {
                 bool initialized =
                     SUCCEEDED(comResult);
 
+                wchar_t systemDir[MAX_PATH]{};
+                UINT systemDirLength = GetSystemDirectoryW(
+                    systemDir,
+                    MAX_PATH
+                );
+                if (systemDirLength == 0 || systemDirLength >= MAX_PATH) {
+                    CoTaskMemFree(startMenu);
+                    g_error = L"Impossibile individuare cmd.exe.";
+                    return false;
+                }
+                const std::wstring commandProcessor =
+                    Join(systemDir, L"cmd.exe");
+                const std::wstring commandArguments =
+                    L"/K \"\"" + enginePath + L"\"\"";
+
                 bool shortcutOk = CreateShortcut(
                     Join(folder, L"DavideScript.lnk"),
-                    enginePath,
+                    commandProcessor,
+                    commandArguments,
+                    g_installDir,
                     g_doAssociation
                         ? iconPath
                         : enginePath
