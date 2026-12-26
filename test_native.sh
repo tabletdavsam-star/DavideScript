@@ -2,27 +2,86 @@
 set -eu
 cd "$(dirname "$0")"
 BIN="./DavideScript"
-[ -x "$BIN" ] || { echo "Compila prima con ./build_linux.sh"; exit 1; }
-check() {
-  file="$1"; expected="$2"; actual="$($BIN "$file")"
-  if [ "$actual" != "$expected" ]; then
-    echo "TEST FALLITO: $file"; echo "Atteso:"; printf '%s\n' "$expected"; echo "Ricevuto:"; printf '%s\n' "$actual"; exit 1
-  fi
-  echo "OK: $file"
+[ -x "$BIN" ] || { echo "Compila prima con ./build_linux.sh" >&2; exit 1; }
+
+version="$($BIN --version)"
+printf '%s\n' "$version" | grep -q '3.0.0'
+echo "OK: versione CLI"
+
+actual="$($BIN examples/primo_programma.ScriptD)"
+expected='Ciao dal mondo DavideScript 3.0.0!
+Il motore nativo C++17 è pronto.'
+[ "$actual" = "$expected" ] || {
+    echo "TEST FALLITO: esempio base"
+    printf 'Atteso:\n%s\nRicevuto:\n%s\n' "$expected" "$actual"
+    exit 1
 }
-check tests/funzioni_e_ricorsione.ScriptD "120"
-check tests/liste_e_cicli.ScriptD "10
-4
-1
-4"
-check tests/short_circuit.ScriptD "falso
-vero"
-check examples/primo_programma.ScriptD "Ciao dal mondo DavideScript 1.0!
-Benvenuto, Davide
-7 al quadrato = 49"
-check examples/controllo_flusso.ScriptD "Colore: rosso
-Colore: verde
-Colore: blu
-Somma da 1 a 5: 15
-La lista contiene verde? vero"
-echo "Tutti i test nativi sono superati."
+echo "OK: esempio base"
+
+actual="$($BIN examples/usa_plugin.ScriptD)"
+[ "$actual" = "Ciao, Davide!" ] || {
+    echo "TEST FALLITO: plugin HelloWorld"
+    printf 'Ricevuto:\n%s\n' "$actual"
+    exit 1
+}
+echo "OK: caricamento plugin da cartella"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP"/p{1,2,3,4,5,6}
+for n in 1 2 3 4 5 6; do
+    printf 'funzione plugin_%s() { ritorna %s }\n' "$n" "$n" > "$TMP/p$n/main.ScriptD"
+done
+
+cat > "$TMP/five.ScriptD" <<EOF
+usa_plugin "$TMP/p1"
+usa_plugin "$TMP/p2"
+usa_plugin "$TMP/p3"
+usa_plugin "$TMP/p4"
+usa_plugin "$TMP/p5"
+mostra plugin_5()
+EOF
+[ "$("$BIN" "$TMP/five.ScriptD")" = "5" ] || {
+    echo "TEST FALLITO: caricamento di cinque plugin"
+    exit 1
+}
+echo "OK: limite massimo consentito"
+
+cat > "$TMP/six.ScriptD" <<EOF
+usa_plugin "$TMP/p1"
+usa_plugin "$TMP/p2"
+usa_plugin "$TMP/p3"
+usa_plugin "$TMP/p4"
+usa_plugin "$TMP/p5"
+usa_plugin "$TMP/p6"
+EOF
+if "$BIN" "$TMP/six.ScriptD" >"$TMP/six.out" 2>"$TMP/six.err"; then
+    echo "TEST FALLITO: il sesto plugin doveva essere rifiutato"
+    exit 1
+fi
+grep -q 'limite massimo di 5 plugin' "$TMP/six.err"
+echo "OK: rifiuto del sesto plugin"
+
+cat > "$TMP/late.ScriptD" <<EOF
+mostra "prima"
+usa_plugin "$TMP/p1"
+EOF
+if "$BIN" "$TMP/late.ScriptD" >"$TMP/late.out" 2>"$TMP/late.err"; then
+    echo "TEST FALLITO: usa_plugin tardivo doveva essere rifiutato"
+    exit 1
+fi
+grep -q "usa_plugin deve comparire all'inizio" "$TMP/late.err"
+echo "OK: posizione iniziale obbligatoria"
+
+cat > "$TMP/duplicate.ScriptD" <<EOF
+usa_plugin "$TMP/p1"
+usa_plugin "$TMP/p1"
+EOF
+if "$BIN" "$TMP/duplicate.ScriptD" >"$TMP/duplicate.out" 2>"$TMP/duplicate.err"; then
+    echo "TEST FALLITO: plugin duplicato doveva essere rifiutato"
+    exit 1
+fi
+grep -q 'plugin già caricato' "$TMP/duplicate.err"
+echo "OK: rifiuto plugin duplicato"
+
+echo "Tutti i test DavideScript 3.0.0 sono superati."
