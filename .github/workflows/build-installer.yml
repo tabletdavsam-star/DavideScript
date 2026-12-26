@@ -41,14 +41,22 @@ jobs:
           @"
           #pragma once
           #define DAVIDESCRIPT_VERSION L"3.0.0"
-          #define DAVIDESCRIPT_ENGINE_URL L"https://github.com/tabletdavsam-star/DavideScript/releases/download/v3.0.0/DavideScript.exe"
           #define DAVIDESCRIPT_EXPECTED_SHA256 "$hash"
           "@ | Set-Content -Path installer_build_config.h -Encoding ascii
           "Engine SHA-256: $hash" | Out-File -FilePath engine-sha256.txt -Encoding utf8
 
+      - name: Embed engine and icon resources
+        shell: pwsh
+        run: |
+          @'
+          101 RCDATA "DavideScript.exe"
+          102 RCDATA "davidescript.ico"
+          '@ | Set-Content installer_resources.rc -Encoding ascii
+          rc /nologo /fo installer_resources.res installer_resources.rc
+
       - name: Build installer
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /O2 /W4 /utf-8 installer.cpp /Fe:DavideScript-Setup.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib
+        run: cl /nologo /std:c++17 /EHsc /O2 /W4 /utf-8 installer.cpp installer_resources.res /Fe:DavideScript-Setup.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib
 
       - name: Prepare portable package
         shell: pwsh
