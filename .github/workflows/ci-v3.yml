@@ -86,6 +86,47 @@ jobs:
             throw "Test plugin Windows fallito"
           }
 
+      - name: Test Windows console persistence and timed close
+        shell: pwsh
+        run: |
+          @'
+          mostra "console persistente"
+          '@ | Set-Content hold.ScriptD -Encoding utf8
+
+          @'
+          @echo off
+          setlocal
+          "%~dp0DavideScript.exe" "%~1"
+          set "DS_EXIT=%ERRORLEVEL%"
+          if "%DS_EXIT%"=="86" exit
+          exit /b %DS_EXIT%
+          '@ | Set-Content DavideScript-Open.bat -Encoding ascii
+
+          $launcher = (Resolve-Path .\DavideScript-Open.bat).Path
+          $script = (Resolve-Path .\hold.ScriptD).Path
+          $arguments = '/D /K ""' + $launcher + '" "' + $script + '""'
+          $process = Start-Process -FilePath $env:ComSpec -ArgumentList $arguments -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          $process.Refresh()
+          if ($process.HasExited) {
+            throw "ERRORE: la console si è chiusa senza chiudi_quando (exit $($process.ExitCode))"
+          }
+          $process.Kill()
+          $process.WaitForExit()
+
+          @'
+          chiudi_quando tempo "1"
+          mostra "timer attivo"
+          '@ | Set-Content timed.ScriptD -Encoding utf8
+
+          $script = (Resolve-Path .\timed.ScriptD).Path
+          $arguments = '/D /K ""' + $launcher + '" "' + $script + '""'
+          $process = Start-Process -FilePath $env:ComSpec -ArgumentList $arguments -PassThru -WindowStyle Hidden
+          if (-not $process.WaitForExit(8000)) {
+            $process.Kill()
+            throw "ERRORE: la console non si è chiusa con chiudi_quando tempo"
+          }
+
       - name: Upload validated Windows engine
         uses: actions/upload-artifact@v4
         with:
