@@ -17,7 +17,7 @@
 
 ### Installer e distribuzione
 - Installer allineato alla versione 3.0.0.
-- Verifica SHA-256 del motore scaricato.
+- Installer autonomo con motore e icona incorporati nelle risorse Windows.\n- Verifica SHA-256 del motore incorporato prima dell'installazione.
 - Opzione per aggiungere la cartella di installazione al PATH utente.
 - Pipeline Windows per motore, installer e pacchetto portatile.
 - Workflow di pubblicazione release con checksum.
