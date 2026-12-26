@@ -780,7 +780,7 @@ static void UpdatePage() {
             (g_doAssociation ? L"Sì" : L"No") +
             L"\nCollegamento nel menu Start: " +
             (g_doShortcut ? L"Sì" : L"No") +
-            L"\\nAggiunta al PATH utente: " +
+            L"\nAggiunta al PATH utente: " +
             (g_doPath ? L"Sì" : L"No");
 
         SetWindowTextW(
