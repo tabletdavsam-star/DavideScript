@@ -1,14 +1,14 @@
-
-name: DavideScript - Build Windows
+name: DavideScript 3.0 - Windows Build
 
 on:
   push:
+    branches:
+      - V3.0.0
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,10 +18,33 @@ jobs:
 
       - name: Compile DavideScript
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /O2 /utf-8 davidescript.cpp /Fe:DavideScript.exe
+        run: cl /nologo /std:c++17 /EHsc /O2 /W4 /utf-8 davidescript.cpp /Fe:DavideScript.exe
+
+      - name: Smoke test CLI
+        shell: pwsh
+        run: |
+          $version = & .\DavideScript.exe --version
+          Write-Host $version
+          if ($version -notmatch "3\.0\.0") { throw "Versione motore errata" }
+          New-Item -ItemType Directory -Force test_plugins\HelloWorld | Out-Null
+          @'
+          funzione saluta(nome) {
+              mostra "Ciao, " + nome + "!"
+          }
+          '@ | Set-Content test_plugins\HelloWorld\main.ScriptD -Encoding utf8
+          @'
+          usa_plugin "test_plugins/HelloWorld"
+
+          saluta("Windows")
+          '@ | Set-Content smoke.ScriptD -Encoding utf8
+          $output = & .\DavideScript.exe .\smoke.ScriptD
+          Write-Host $output
+          if (($output -join "`n") -notmatch "Ciao, Windows!") { throw "Test plugin Windows fallito" }
 
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
-          name: DavideScript-Windows-x64
+          name: DavideScript-3.0.0-Windows-x64
           path: DavideScript.exe
+          if-no-files-found: error
+          retention-days: 30
