@@ -27,5 +27,17 @@ jobs:
       - name: Build native engine
         run: ${{ matrix.compiler }} -std=c++17 -O2 -Wall -Wextra -pedantic davidescript.cpp -o DavideScript
 
+      - name: Configure CMake
+        if: matrix.compiler == 'g++'
+        run: cmake -S . -B build-cmake
+
+      - name: Build with CMake
+        if: matrix.compiler == 'g++'
+        run: cmake --build build-cmake --parallel
+
+      - name: Test CMake executable
+        if: matrix.compiler == 'g++'
+        run: ctest --test-dir build-cmake --output-on-failure
+
       - name: Run regression and plugin tests
         run: sh test_native.sh
