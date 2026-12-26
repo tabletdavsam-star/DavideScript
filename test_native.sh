@@ -82,14 +82,14 @@ try:
             if process.poll() is not None or time.monotonic() >= deadline:
                 raise RuntimeError("DavideScript non ha aperto il server TCP")
             time.sleep(0.05)
-    client.sendall(b"PING_DA_GODOT\\n")
+    client.sendall(b"PING_DA_GODOT\n")
     response = b""
-    while b"\\n" not in response:
+    while b"\n" not in response:
         chunk = client.recv(1024)
         if not chunk:
             break
         response += chunk
-    if response != b"PONG_DA_DAVIDESCRIPT\\n":
+    if response != b"PONG_DA_DAVIDESCRIPT\n":
         raise RuntimeError("Risposta TCP inattesa: %r" % response)
     output, error = process.communicate(timeout=5)
     if "PING_DA_GODOT" not in output:
