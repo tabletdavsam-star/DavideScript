@@ -820,7 +820,7 @@ static bool PerformInstallation() {
                 L"Software\\Classes\\" + progId +
                 L"\\shell\\open\\command",
                 nullptr,
-                L"cmd.exe /V:ON /K \"\"" + enginePath + L"\" \"%1\" & if !errorlevel! equ 86 exit\""
+                L"cmd.exe /D /K \\"\\"" + enginePath + L"\\" \\"%1\\" & if errorlevel 86 if not errorlevel 87 exit\\"";
             );
 
         if (!registryOk) {
