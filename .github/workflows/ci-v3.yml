@@ -114,6 +114,16 @@ jobs:
           $process.Kill()
           $process.WaitForExit()
 
+          # Also test the engine launched directly by Explorer, without CMD /K.
+          $process = Start-Process -FilePath (Resolve-Path .\DavideScript.exe).Path -ArgumentList $script -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          $process.Refresh()
+          if ($process.HasExited) {
+            throw "ERRORE: il motore si è chiuso da solo dopo il completamento, senza chiudi_quando (exit $($process.ExitCode))"
+          }
+          $process.Kill()
+          $process.WaitForExit()
+
           @'
           chiudi_quando tempo "1"
           mostra "timer attivo"

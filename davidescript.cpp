@@ -32,6 +32,13 @@
 #include <variant>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace ds {
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
 struct Value; struct Env; struct Expr; struct Stmt;
@@ -696,6 +703,44 @@ std::string validateSource(const std::string& source) {
     }
 }
 
+
+#ifdef _WIN32
+static HANDLE standaloneConsoleCloseEvent = nullptr;
+
+static BOOL WINAPI standaloneConsoleControlHandler(DWORD controlType) {
+    if (controlType == CTRL_CLOSE_EVENT) {
+        HANDLE event = standaloneConsoleCloseEvent;
+        if (event) SetEvent(event);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void keepStandaloneConsoleOpen() {
+    DWORD processIds[8]{};
+    const DWORD attachedProcesses = GetConsoleProcessList(processIds, 8);
+    if (attachedProcesses != 1) return;
+
+    HANDLE closeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!closeEvent) return;
+
+    standaloneConsoleCloseEvent = closeEvent;
+    if (!SetConsoleCtrlHandler(standaloneConsoleControlHandler, TRUE)) {
+        standaloneConsoleCloseEvent = nullptr;
+        CloseHandle(closeEvent);
+        return;
+    }
+
+    std::cout.flush();
+    std::cerr.flush();
+    WaitForSingleObject(closeEvent, INFINITE);
+
+    SetConsoleCtrlHandler(standaloneConsoleControlHandler, FALSE);
+    standaloneConsoleCloseEvent = nullptr;
+    CloseHandle(closeEvent);
+}
+#endif
+
 }
 #ifndef DAVIDESCRIPT_NO_MAIN
 int main(int argc,char**argv){
@@ -762,6 +807,11 @@ int main(int argc,char**argv){
         std::this_thread::sleep_until(deadline);
         return 86;
     }
+#ifdef _WIN32
+    // Explorer can launch the engine directly, bypassing the CMD /K file
+    // association. In that case the engine itself must keep its console alive.
+    if(!closeWhenConfigured) keepStandaloneConsoleOpen();
+#endif
     (void)explicitExit;
     return result;
 }
