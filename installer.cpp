@@ -540,6 +540,67 @@ static bool SetRegString(
 }
 
 // ============================================================
+// PATH UTENTE
+// ============================================================
+
+static bool AddInstallDirToUserPath(const std::wstring& directory) {
+    HKEY key = nullptr;
+    LONG opened = RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0,
+        KEY_QUERY_VALUE | KEY_SET_VALUE, &key);
+    if (opened == ERROR_FILE_NOT_FOUND) {
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Environment", 0, nullptr, 0,
+            KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS)
+            return false;
+    } else if (opened != ERROR_SUCCESS) return false;
+
+    DWORD type = REG_SZ, bytes = 0;
+    LONG query = RegQueryValueExW(key, L"Path", nullptr, &type, nullptr, &bytes);
+    std::wstring current;
+    if (query == ERROR_SUCCESS && (type == REG_SZ || type == REG_EXPAND_SZ) && bytes) {
+        std::vector<wchar_t> buffer(bytes / sizeof(wchar_t) + 1, L'\\0');
+        if (RegQueryValueExW(key, L"Path", nullptr, &type,
+            reinterpret_cast<BYTE*>(buffer.data()), &bytes) == ERROR_SUCCESS)
+            current.assign(buffer.data());
+    } else if (query != ERROR_SUCCESS && query != ERROR_FILE_NOT_FOUND) {
+        RegCloseKey(key); return false;
+    }
+
+    auto normalize = [](std::wstring value) {
+        std::transform(value.begin(), value.end(), value.begin(),
+            [](wchar_t ch) { return (wchar_t)towlower(ch); });
+        while (!value.empty() && (value.front() == L' ' || value.front() == L'\\"'))
+            value.erase(value.begin());
+        while (!value.empty() && (value.back() == L' ' || value.back() == L'\\"'))
+            value.pop_back();
+        return value;
+    };
+
+    const std::wstring wanted = normalize(directory);
+    std::wstringstream entries(current);
+    std::wstring entry;
+    bool exists = false;
+    while (std::getline(entries, entry, L';')) {
+        if (normalize(entry) == wanted) { exists = true; break; }
+    }
+    if (!exists) {
+        if (!current.empty() && current.back() != L';') current += L';';
+        current += directory;
+    }
+
+    LONG saved = RegSetValueExW(key, L"Path", 0,
+        type == REG_EXPAND_SZ ? REG_EXPAND_SZ : REG_SZ,
+        reinterpret_cast<const BYTE*>(current.c_str()),
+        (DWORD)((current.size() + 1) * sizeof(wchar_t)));
+    RegCloseKey(key);
+    if (saved != ERROR_SUCCESS) return false;
+
+    DWORD_PTR ignored = 0;
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+        (LPARAM)L"Environment", SMTO_ABORTIFHUNG, 5000, &ignored);
+    return true;
+}
+
+// ============================================================
 // COLLEGAMENTO WINDOWS
 // ============================================================
 
@@ -662,7 +723,7 @@ static void UpdatePage() {
 
         SetWindowTextW(
             g_description,
-            L"Questa procedura installerà DavideScript 1.0 sul computer.\n\n"
+            L"Questa procedura installerà DavideScript 3.0.0 sul computer.\n\n"
             L"Fare clic su Avanti per continuare."
         );
 
@@ -709,12 +770,14 @@ static void UpdatePage() {
         );
 
         std::wstring summary =
-            L"Versione: DavideScript 1.0\n\n"
+            L"Versione: DavideScript 3.0.0\n\n"
             L"Cartella:\n" + g_installDir +
             L"\n\nAssociazione .ScriptD: " +
             (g_doAssociation ? L"Sì" : L"No") +
             L"\nCollegamento nel menu Start: " +
-            (g_doShortcut ? L"Sì" : L"No");
+            (g_doShortcut ? L"Sì" : L"No") +
+            L"\\nAggiunta al PATH utente: " +
+            (g_doPath ? L"Sì" : L"No");
 
         SetWindowTextW(
             g_summary,
@@ -748,7 +811,7 @@ static void UpdatePage() {
 
         SetWindowTextW(
             g_description,
-            L"DavideScript 1.0 è stato installato correttamente.\n\n"
+            L"DavideScript 3.0.0 è stato installato correttamente.\n\n"
             L"Fare clic su Fine per chiudere il programma."
         );
 
@@ -983,6 +1046,16 @@ static bool PerformInstallation() {
             g_error =
                 L"Impossibile configurare l'associazione .ScriptD.";
 
+            return false;
+        }
+    }
+
+    UpdateProgress(94);
+
+    if (g_doPath) {
+        SetWindowTextW(g_status, L"Aggiornamento del PATH utente...");
+        if (!AddInstallDirToUserPath(g_installDir)) {
+            g_error = L"Impossibile aggiornare il PATH utente.";
             return false;
         }
     }
@@ -1323,7 +1396,7 @@ static bool CreateWizard(HINSTANCE instance) {
     // Intestazione
     HWND header = CreateControl(
         L"STATIC",
-        L"DavideScript 1.0",
+        L"DavideScript 3.0.0",
         SS_LEFT,
         20, 15, 590, 30, 0
     );
