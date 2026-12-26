@@ -799,12 +799,12 @@ static bool PerformInstallation() {
     }
 
     const std::string launcherContents =
-        "@echo off\\r\\n"
-        "setlocal\\r\\n"
-        "\\"%~dp0DavideScript.exe\\" \\"%~1\\"\\r\\n"
-        "set \\"DS_EXIT=%ERRORLEVEL%\\"\\r\\n"
-        "if \\"%DS_EXIT%\\"==\\"86\\" exit\\r\\n"
-        "exit /b %DS_EXIT%\\r\\n";
+        "@echo off\r\n"
+        "setlocal\r\n"
+        "\\"%~dp0DavideScript.exe\\" \\"%~1\\"\r\n"
+        "set \\"DS_EXIT=%ERRORLEVEL%\\"\r\n"
+        "if \\"%DS_EXIT%\\"==\\"86\\" exit\r\n"
+        "exit /b %DS_EXIT%\r\n";
     if (!WriteTextFile(launcherPath, launcherContents)) {
         g_error = L"Impossibile installare il launcher dei file .ScriptD.";
         cleanup();
