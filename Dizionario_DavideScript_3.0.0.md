@@ -93,7 +93,7 @@ Imposta un limite di tempo in secondi, calcolato dall'avvio del processo DavideS
 - Intervallo consentito: da 0 a 31.536.000 secondi (un anno).
 - L'istruzione può comparire nel programma; il conteggio parte comunque dall'avvio del motore, non dal punto in cui viene letta.
 - Può essere dichiarata una sola volta per esecuzione.
-- Se il tempo scade mentre lo script è ancora in esecuzione, il launcher chiude la finestra appena il motore restituisce il controllo.
+- Se il tempo scade mentre lo script è ancora in esecuzione, il motore viene terminato immediatamente e il launcher chiude la finestra.
 - Se l'istruzione non è presente, il launcher Windows lascia la console aperta anche dopo la fine dello script, finché l'utente non chiude la finestra.
 - `chiudi()` conserva il suo comportamento: termina immediatamente lo script e non attende il timer.
 - Il codice di uscita 86 è riservato internamente al launcher Windows per riconoscere la chiusura temporizzata.
