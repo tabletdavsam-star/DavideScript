@@ -1,47 +1,51 @@
-# DavideScript
+# DavideScript 3.0.0
 
 ### Il tuo linguaggio. Le tue possibilità.
 
-DavideScript è un progetto indipendente dedicato alla creazione di un linguaggio di programmazione proprietario, sviluppato con l'obiettivo di rendere la programmazione più accessibile, intuitiva e versatile.
+DavideScript è un linguaggio di programmazione indipendente con motore nativo C++17 e file sorgente `.ScriptD`.
 
-Il progetto nasce per offrire un'esperienza di programmazione originale, accompagnata da un motore nativo sviluppato in C++.
+## Motore 3.0.0
 
-## Il progetto
+- Interprete nativo C++17.
+- Sistema di plugin caricabili direttamente dagli script.
+- Fino a **5 plugin per script**.
+- I plugin possono aggiungere funzioni e procedure all'ambiente dello script.
+- Importazione di moduli e risoluzione dei percorsi rispetto allo script/plugin chiamante.
 
-DavideScript punta a costruire un ecosistema di programmazione autonomo, con strumenti e tecnologie sviluppati appositamente per il linguaggio.
+## Utilizzare un plugin
 
-La semplicità, la leggibilità e l'espandibilità sono i principi fondamentali del progetto.
+Un plugin può essere indicato come percorso di una cartella contenente `main.ScriptD`, oppure direttamente come percorso del file `.ScriptD`.
 
-## Caratteristiche
+Esempio di struttura:
 
-- Motore nativo sviluppato in C++17.
-- Ambiente di esecuzione indipendente da Python.
-- Formato di file proprietario `.ScriptD`.
-- Architettura progettata per essere estesa.
-- Supporto multipiattaforma in sviluppo.
-- Evoluzione continua del linguaggio e dei suoi strumenti.
+```text
+HelloWorld/
+└── main.ScriptD
+```
 
-## Requisiti
+Contenuto di `HelloWorld/main.ScriptD`:
 
-Per sviluppare e compilare il motore sono necessari:
+```text
+funzione saluta(nome) {
+    mostra "Ciao, " + nome + "!"
+}
+```
 
-- Un sistema Windows o Linux.
-- Un compilatore compatibile con C++17.
-- I file sorgente e gli strumenti di compilazione del progetto.
+Nel programma principale, i plugin devono essere caricati all'inizio, prima di qualsiasi altra istruzione:
 
-## Installazione e disponibilità
+```text
+usa_plugin "C:\Users\Davide\Downloads\HelloWorld"
 
-Le istruzioni di installazione, i programmi disponibili e gli aggiornamenti vengono pubblicati attraverso il repository ufficiale.
+saluta("Davide")
+```
 
-## Documentazione
+È possibile ripetere `usa_plugin` fino a cinque volte. Il motore segnala un errore se il percorso non esiste, il plugin è già stato caricato, il caricamento è ricorsivo oppure si supera il limite. I plugin eseguono codice: carica soltanto plugin di cui ti fidi.
 
-La documentazione completa, il dizionario ufficiale e le informazioni sulle funzionalità del linguaggio sono disponibili sul sito dedicato.
+## Requisiti di sviluppo
 
-## Versione
-
-**Versione di sviluppo: 2.1.0**
-
-DavideScript è in continua evoluzione. Le funzionalità e gli strumenti vengono ampliati progressivamente.
+- Windows o Linux.
+- Compilatore compatibile con C++17.
+- Sorgenti e strumenti di compilazione del progetto.
 
 ## Sviluppo
 
