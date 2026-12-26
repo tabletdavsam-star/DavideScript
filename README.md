@@ -81,14 +81,14 @@ Vedi [gli esempi plugin](examples/plugins/README.md) e [l'esempio completo](exam
 
 ## Installer Windows
 
-La pipeline di release genera:
+La pipeline Windows genera un installer autonomo e un pacchetto portatile. La pipeline di release genera:
 
 - `DavideScript-Setup.exe` — installer guidato.
 - `DavideScript.exe` — motore autonomo.
 - `DavideScript-3.0.0-Windows-x64.zip` — pacchetto portatile con esempi e documentazione.
 - `SHA256SUMS.txt` — checksum dei file distribuiti.
 
-L'installer scarica il motore dalla release GitHub e ne verifica l'hash SHA-256 prima di copiarlo. Non disinstalla automaticamente le versioni precedenti: rimuovi manualmente la vecchia cartella prima di installare una nuova versione, come previsto dal flusso di aggiornamento del progetto.
+L'installer incorpora direttamente il motore e l'icona, quindi non deve scaricare file durante l'installazione. Prima di copiare il motore, verifica il suo hash SHA-256. Non disinstalla automaticamente le versioni precedenti: rimuovi manualmente la vecchia cartella prima di installare una nuova versione, come previsto dal flusso di aggiornamento del progetto.
 
 ## Compilazione dai sorgenti
 
