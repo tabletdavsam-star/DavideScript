@@ -160,6 +160,10 @@ static void runImported(const std::string&path,std::shared_ptr<Env>env){static t
     if(std::filesystem::is_directory(p,ec))p/="main.ScriptD";
     if(ec||!std::filesystem::is_regular_file(p,ec)||ec)
         throw Error("plugin non valido: serve un file .ScriptD oppure una cartella con main.ScriptD: "+p.string());
+    std::string extension=p.extension().string();
+    std::transform(extension.begin(),extension.end(),extension.begin(),
+        [](unsigned char ch){return (char)std::tolower(ch);});
+    if(extension!=".scriptd")throw Error("il file plugin deve avere estensione .ScriptD: "+p.string());
     p=std::filesystem::canonical(p,ec);
     if(ec)throw Error("impossibile risolvere il percorso del plugin: "+ec.message());
     std::string full=p.string();
@@ -561,5 +565,49 @@ return Value(tm.tm_yday+1);});
  e->define("PI",Value(3.141592653589793),true);e->define("E",Value(2.718281828459045),true);e->define("VER",Value("3.0.0"),true);
 }
 }
-int main(int argc,char**argv){using namespace ds;int result=0;bool explicitExit=false;try{if(argc<2){std::cout<<"DavideScript 3.0.0 - motore nativo\nUso: DavideScript <programma.ScriptD> [--versione]\n";return 0;}std::string arg=argv[1];if(arg=="--versione"||arg=="--version"){std::cout<<"DavideScript 3.0.0 (Native Engine)\n";return 0;}currentScriptDir=std::filesystem::absolute(arg).parent_path();std::ifstream f(arg,std::ios::binary);if(!f)throw Error("impossibile aprire il file: "+arg);std::ostringstream b;b<<f.rdbuf();Lexer lex(b.str());Parser parser(lex.scan());S program=parser.parse();auto env=std::make_shared<Env>();install(env);PluginContextScope pluginScope;program->run(env);}catch(ExitFlow&x){result=x.code;explicitExit=true;}catch(ReturnFlow&){std::cerr<<"Errore DavideScript: ritorna fuori da una funzione\n";result=1;}catch(BreakFlow&){std::cerr<<"Errore DavideScript: rompi fuori da un ciclo\n";result=1;}catch(ContinueFlow&){std::cerr<<"Errore DavideScript: continua fuori da un ciclo\n";result=1;}catch(const std::exception&x){std::cerr<<"Errore DavideScript: "<<x.what()<<'\n';result=1;}
- (void)explicitExit;return result;}
+int main(int argc,char**argv){
+    using namespace ds;
+    int result=0;
+    bool explicitExit=false;
+    try{
+        if(argc<2){
+            std::cout<<"DavideScript 3.0.0 - motore nativo C++17\\n"
+                     <<"Uso: DavideScript <programma.ScriptD>\\n"
+                     <<"     DavideScript --version\\n"
+                     <<"     DavideScript --help\\n";
+            return 0;
+        }
+        std::string arg=argv[1];
+        if(arg=="--version"||arg=="--versione"){
+            std::cout<<"DavideScript 3.0.0 (Native Engine C++17)\\n";
+            return 0;
+        }
+        if(arg=="--help"||arg=="-h"){
+            std::cout<<"DavideScript 3.0.0\\n"
+                     <<"Esegui uno script: DavideScript <programma.ScriptD>\\n"
+                     <<"Versione: DavideScript --version\\n"
+                     <<"Plugin: usa_plugin \\"percorso\\" all'inizio del file\\n";
+            return 0;
+        }
+        currentScriptDir=std::filesystem::absolute(arg).parent_path();
+        std::ifstream f(arg,std::ios::binary);
+        if(!f)throw Error("impossibile aprire il file: "+arg);
+        std::ostringstream b;b<<f.rdbuf();
+        Lexer lex(b.str());Parser parser(lex.scan());S program=parser.parse();
+        auto env=std::make_shared<Env>();install(env);
+        PluginContextScope pluginScope;
+        program->run(env);
+    }catch(ExitFlow&x){
+        result=x.code;explicitExit=true;
+    }catch(ReturnFlow&){
+        std::cerr<<"Errore DavideScript: ritorna fuori da una funzione\\n";result=1;
+    }catch(BreakFlow&){
+        std::cerr<<"Errore DavideScript: rompi fuori da un ciclo\\n";result=1;
+    }catch(ContinueFlow&){
+        std::cerr<<"Errore DavideScript: continua fuori da un ciclo\\n";result=1;
+    }catch(const std::exception&x){
+        std::cerr<<"Errore DavideScript: "<<x.what()<<'\\n';result=1;
+    }
+    (void)explicitExit;
+    return result;
+}
