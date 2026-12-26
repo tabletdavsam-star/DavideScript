@@ -4,7 +4,7 @@
 
 DavideScript è un linguaggio di programmazione indipendente con interprete nativo **C++17** e file sorgente **`.ScriptD`**.
 
-La serie 3.0 introduce il caricamento dei plugin direttamente dal programma, una CLI che termina correttamente dopo l'esecuzione e una distribuzione Windows con installer verificato tramite SHA-256.
+La serie 3.0 introduce il caricamento dei plugin direttamente dal programma, una CLI multipiattaforma e pacchetti di distribuzione per Windows e Linux.
 
 ## Novità 3.0
 
@@ -15,8 +15,9 @@ La serie 3.0 introduce il caricamento dei plugin direttamente dal programma, una
 - Percorsi relativi risolti rispetto allo script/plugin chiamante.
 - Controlli per plugin mancanti, duplicati, ricorsivi e file con estensione errata.
 - CLI con `--version` e `--help`.
-- Installer Windows con associazione `.ScriptD`, collegamento Start e opzione PATH.
-- Verifica SHA-256 del motore prima dell'installazione.
+- Windows: installer guidato con UAC, associazione `.ScriptD`, collegamento Start e opzione PATH.
+- Linux x86_64: pacchetto Debian `.deb` e archivio portatile `.tar.gz`.
+- Verifica SHA-256 dei pacchetti Linux e del motore nell'installer Windows.
 
 ## Plugin
 
@@ -61,17 +62,27 @@ Vedi [gli esempi plugin](examples/plugins/README.md) e [l'esempio completo](exam
 
 ### Windows
 
-1. Compila con Visual Studio Build Tools e C++ oppure MinGW-w64:
-   `build_windows.bat`
-2. Esegui:
-   `DavideScript.exe percorso\programma.ScriptD`
+1. Compila con Visual Studio Build Tools e C++ oppure MinGW-w64: `build_windows.bat`.
+2. Esegui: `DavideScript.exe percorso\programma.ScriptD`.
 
 ### Linux
 
-1. Compila:
-   `./build_linux.sh`
-2. Esegui:
-   `./DavideScript percorso/programma.ScriptD`
+Per compilare dai sorgenti:
+
+```sh
+./build_linux.sh
+./DavideScript percorso/programma.ScriptD
+```
+
+Per installare il pacchetto Debian scaricato dalle GitHub Actions:
+
+```sh
+sudo apt install ./DavideScript-3.0.0-linux-amd64.deb
+```
+
+Per usare la versione portable, estrai `DavideScript-3.0.0-linux-x86_64.tar.gz` ed esegui `./bin/DavideScript`. Facoltativamente, `./install.sh` installa nella cartella utente `~/.local` senza privilegi amministrativi. Per rimuoverla usa `./uninstall.sh` con lo stesso utente e prefisso.
+
+I pacchetti Linux pubblicati da questa pipeline sono destinati a **Linux x86_64**. Per ARM64 o altre architetture, compila dai sorgenti.
 
 ### Comandi CLI
 
@@ -79,16 +90,26 @@ Vedi [gli esempi plugin](examples/plugins/README.md) e [l'esempio completo](exam
 - `DavideScript --help` — mostra l'aiuto.
 - `DavideScript programma.ScriptD` — esegue uno script.
 
-## Installer Windows
+## Distribuzione Windows
 
-La pipeline Windows genera un installer autonomo e un pacchetto portatile. Il setup include un manifest UAC `requireAdministrator`: Windows mostra la normale richiesta di autorizzazione amministratore prima di avviare le modifiche di installazione. Il setup non si nasconde, non si auto-avvia all'accesso, non scarica componenti in background e non disattiva protezioni di Windows. La pipeline di release genera:
+La pipeline Windows genera un installer autonomo e un pacchetto portatile. Il setup include un manifest UAC `requireAdministrator`: Windows mostra la normale richiesta di autorizzazione amministratore prima di avviare le modifiche di installazione. Il setup non si nasconde, non si auto-avvia all'accesso, non scarica componenti in background e non disattiva protezioni di Windows. La pipeline genera:
 
 - `DavideScript-Setup.exe` — installer guidato.
 - `DavideScript.exe` — motore autonomo.
 - `DavideScript-3.0.0-Windows-x64.zip` — pacchetto portatile con esempi e documentazione.
 - `SHA256SUMS.txt` — checksum dei file distribuiti.
 
-L'installer incorpora direttamente il motore e l'icona, quindi non deve scaricare file durante l'installazione. Prima di copiare il motore, verifica il suo hash SHA-256. Non disinstalla automaticamente le versioni precedenti: rimuovi manualmente la vecchia cartella prima di installare una nuova versione, come previsto dal flusso di aggiornamento del progetto.
+L'installer incorpora direttamente il motore e l'icona, quindi non deve scaricare file durante l'installazione. Prima di copiare il motore, verifica il suo hash SHA-256. Non disinstalla automaticamente le versioni precedenti: rimuovi manualmente la vecchia cartella prima di installare una nuova versione.
+
+## Distribuzione Linux
+
+La pipeline `DavideScript 3.0 - Linux Packages` compila e testa il motore, quindi crea:
+
+- `DavideScript-3.0.0-linux-amd64.deb` — pacchetto Debian/Ubuntu x86_64.
+- `DavideScript-3.0.0-linux-x86_64.tar.gz` — distribuzione portatile con motore, esempi e script di installazione/rimozione.
+- `SHA256SUMS-linux.txt` — checksum SHA-256 dei pacchetti.
+
+Per dettagli, vedere [la guida Linux](linux/README.md).
 
 ## Compilazione dai sorgenti
 
@@ -96,17 +117,18 @@ L'installer incorpora direttamente il motore e l'icona, quindi non deve scaricar
 - Windows: MSVC o MinGW-w64.
 - Linux: GCC o Clang.
 
-Script disponibili: `build_windows.bat`, `build_linux.sh`, `run_windows.bat`, `run_linux.sh`. È disponibile anche `CMakeLists.txt` per generare una build con CMake.
+Sono disponibili `build_windows.bat`, `build_linux.sh`, `run_windows.bat`, `run_linux.sh` e `CMakeLists.txt`.
 
 ## Test automatici
 
-Dopo aver compilato il motore su Linux o in un ambiente POSIX, esegui `sh test_native.sh` per verificare CLI, esempi, caricamento plugin, limite massimo, ordine e duplicati. Le pipeline GitHub Actions verificano il motore con GCC, Clang e MSVC.
+Dopo aver compilato il motore su Linux o in un ambiente POSIX, esegui `sh test_native.sh` per verificare CLI, esempi, caricamento plugin, limite massimo, ordine e duplicati. Le pipeline GitHub Actions verificano il motore con GCC, Clang e MSVC e generano i pacchetti Linux e Windows.
 
 ## Documentazione
 
 - [Dizionario DavideScript 3.0.0](Dizionario_DavideScript_3.0.0.md)
 - [Changelog](CHANGELOG.md)
 - [Esempi](examples/)
+- [Guida Linux](linux/README.md)
 
 DavideScript è un progetto indipendente sviluppato da **PriorBench**.
 
