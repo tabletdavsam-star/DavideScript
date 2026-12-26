@@ -70,13 +70,12 @@ import time
 
 binary, script, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
 process = subprocess.Popen([binary, script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-client = socket.socket()
-client.settimeout(5)
+client = None
 try:
     deadline = time.monotonic() + 8
     while True:
         try:
-            client.connect(("127.0.0.1", port))
+            client = socket.create_connection(("127.0.0.1", port), timeout=1)
             break
         except OSError:
             if process.poll() is not None or time.monotonic() >= deadline:
@@ -95,7 +94,8 @@ try:
     if "PING_DA_GODOT" not in output:
         raise RuntimeError("DavideScript non ha ricevuto il messaggio: %s %s" % (output, error))
 finally:
-    client.close()
+    if client is not None:
+        client.close()
     if process.poll() is None:
         process.kill()
         process.wait()
