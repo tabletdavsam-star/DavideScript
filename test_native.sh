@@ -50,11 +50,11 @@ PY
 cat > "$TMP/godot-e2e.ScriptD" <<EOF
 usa_plugin "$PWD/examples/plugins/Godot"
 godot_avvia($GODOT_TEST_PORT)
-finche non godot_connesso() {
+finche (non godot_connesso()) {
     attendi(10)
 }
 sia messaggio = vuoto
-finche messaggio == vuoto {
+finche (messaggio == vuoto) {
     messaggio = godot_ricevi()
     attendi(5)
 }
