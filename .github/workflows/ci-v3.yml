@@ -53,4 +53,4 @@ jobs:
             echo "A plugin declared after code should have been rejected"
             exit 1
           fi
-          grep -q 'usa_plugin deve comparire all'inizio' late.err
+          grep -q "usa_plugin deve comparire all'inizio" late.err
