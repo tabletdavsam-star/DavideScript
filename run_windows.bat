@@ -7,10 +7,14 @@ if "%~1"=="" (
   pause
   exit /b 1
 )
-if not exist DavideScript.exe (
+if not exist "%~dp0DavideScript.exe" (
   echo DavideScript.exe non trovato. Prima compila con build_windows.bat.
   pause
   exit /b 1
 )
-rem Keep the console open after script completion without a pause prompt.
-cmd.exe /D /K ""%~dp0DavideScript.exe" "%~1" & if errorlevel 86 if not errorlevel 87 exit"
+if not exist "%~dp0DavideScript-Open.bat" (
+  echo DavideScript-Open.bat non trovato.
+  pause
+  exit /b 1
+)
+cmd.exe /D /K ""%~dp0DavideScript-Open.bat" "%~1""
