@@ -54,7 +54,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force package | Out-Null
-          Copy-Item DavideScript.exe, README.md, CHANGELOG.md, VERSION.txt, davidescript.ico, davidescript_icon.png -Destination package
+          Copy-Item DavideScript.exe, README.md, CHANGELOG.md, VERSION.txt, Dizionario_DavideScript_3.0.0.md, davidescript.ico, davidescript_icon.png -Destination package
           Copy-Item examples -Destination package -Recurse
           Compress-Archive -Path package\* -DestinationPath DavideScript-3.0.0-Windows-x64.zip -Force
 
