@@ -150,7 +150,7 @@ struct MostrabileRisultatoStmt:Stmt{
     E message;
     void run(std::shared_ptr<Env>e)override{
         std::string result=str(message->eval(e));
-        std::cout<<result<<'\\n';
+        std::cout<<result<<'\n';
         {
             std::lock_guard<std::mutex> lock(closeWhenResultMutex);
             mostrabiliResults.push_back(result);
