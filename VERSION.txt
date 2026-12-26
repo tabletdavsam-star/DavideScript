@@ -1,3 +1,5 @@
-DavideScript 2.1.0
+DavideScript 3.0.0
 Engine: Native C++17
+Plugin system: ScriptD modules (maximum 5 per script)
+Plugin entry point: main.ScriptD
 Source extension: .ScriptD
