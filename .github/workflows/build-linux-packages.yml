@@ -73,7 +73,8 @@ jobs:
           install -m 755 build/DavideScript "$ROOT/bin/DavideScript"
           install -m 755 linux/install.sh "$ROOT/install.sh"
           install -m 755 linux/uninstall.sh "$ROOT/uninstall.sh"
-          install -m 644 README.md CHANGELOG.md VERSION.txt Dizionario_DavideScript_3.0.0.md linux/README.md "$ROOT/"
+          install -m 644 README.md CHANGELOG.md VERSION.txt Dizionario_DavideScript_3.0.0.md "$ROOT/"
+          install -m 644 linux/README.md "$ROOT/LINUX-README.md"
           cp -R examples/. "$ROOT/examples/"
           tar -C dist -czf dist/DavideScript-3.0.0-linux-x86_64.tar.gz DavideScript-3.0.0-linux-x86_64
 
