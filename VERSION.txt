@@ -3,5 +3,5 @@ Engine: Native C++17
 Platform: Windows x64, Linux x64 (source build)
 Plugin system: ScriptD modules (maximum 5 per script)
 Plugin entry point: main.ScriptD
-Installer: Windows setup with SHA-256 verification
+Installer: Windows wizard with UAC administrator elevation and SHA-256 verification
 Source extension: .ScriptD
