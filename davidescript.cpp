@@ -571,22 +571,22 @@ int main(int argc,char**argv){
     bool explicitExit=false;
     try{
         if(argc<2){
-            std::cout<<"DavideScript 3.0.0 - motore nativo C++17\\n"
-                     <<"Uso: DavideScript <programma.ScriptD>\\n"
-                     <<"     DavideScript --version\\n"
-                     <<"     DavideScript --help\\n";
+            std::cout<<"DavideScript 3.0.0 - motore nativo C++17\n"
+                     <<"Uso: DavideScript <programma.ScriptD>\n"
+                     <<"     DavideScript --version\n"
+                     <<"     DavideScript --help\n";
             return 0;
         }
         std::string arg=argv[1];
         if(arg=="--version"||arg=="--versione"){
-            std::cout<<"DavideScript 3.0.0 (Native Engine C++17)\\n";
+            std::cout<<"DavideScript 3.0.0 (Native Engine C++17)\n";
             return 0;
         }
         if(arg=="--help"||arg=="-h"){
-            std::cout<<"DavideScript 3.0.0\\n"
-                     <<"Esegui uno script: DavideScript <programma.ScriptD>\\n"
-                     <<"Versione: DavideScript --version\\n"
-                     <<"Plugin: usa_plugin \\"percorso\\" all'inizio del file\\n";
+            std::cout<<"DavideScript 3.0.0\n"
+                     <<"Esegui uno script: DavideScript <programma.ScriptD>\n"
+                     <<"Versione: DavideScript --version\n"
+                     <<"Plugin: usa_plugin \\"percorso\\" all'inizio del file\n";
             return 0;
         }
         currentScriptDir=std::filesystem::absolute(arg).parent_path();
@@ -600,13 +600,13 @@ int main(int argc,char**argv){
     }catch(ExitFlow&x){
         result=x.code;explicitExit=true;
     }catch(ReturnFlow&){
-        std::cerr<<"Errore DavideScript: ritorna fuori da una funzione\\n";result=1;
+        std::cerr<<"Errore DavideScript: ritorna fuori da una funzione\n";result=1;
     }catch(BreakFlow&){
-        std::cerr<<"Errore DavideScript: rompi fuori da un ciclo\\n";result=1;
+        std::cerr<<"Errore DavideScript: rompi fuori da un ciclo\n";result=1;
     }catch(ContinueFlow&){
-        std::cerr<<"Errore DavideScript: continua fuori da un ciclo\\n";result=1;
+        std::cerr<<"Errore DavideScript: continua fuori da un ciclo\n";result=1;
     }catch(const std::exception&x){
-        std::cerr<<"Errore DavideScript: "<<x.what()<<'\\n';result=1;
+        std::cerr<<"Errore DavideScript: "<<x.what()<<'\n';result=1;
     }
     (void)explicitExit;
     return result;
