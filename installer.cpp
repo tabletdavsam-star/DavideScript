@@ -1064,16 +1064,6 @@ static bool PerformInstallation() {
         }
     }
 
-    UpdateProgress(94);
-
-    if (g_doPath) {
-        SetWindowTextW(g_status, L"Aggiornamento del PATH utente...");
-        if (!AddInstallDirToUserPath(g_installDir)) {
-            g_error = L"Impossibile aggiornare il PATH utente.";
-            return false;
-        }
-    }
-
     UpdateProgress(96);
 
     // Collegamento menu Start
