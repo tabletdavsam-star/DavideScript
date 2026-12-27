@@ -68,8 +68,6 @@ Vedi [gli esempi plugin](examples/plugins/README.md) e [l'esempio completo](exam
 
 ### Linux
 
-AVVISO: LA VERSIONE LINUX NON è STATA TESTATA
-
 Per compilare dai sorgenti:
 
 ```sh
