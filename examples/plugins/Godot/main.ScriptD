@@ -1,0 +1,22 @@
+# Plugin Godot per DavideScript 3.0
+# Il motore fornisce le primitive TCP; questo plugin espone un'API dedicata.
+
+funzione godot_avvia(porta) {
+    ritorna ds_tcp_server_avvia(porta)
+}
+
+funzione godot_connesso() {
+    ritorna ds_tcp_connesso()
+}
+
+funzione godot_invia(messaggio) {
+    ritorna ds_tcp_invia(messaggio)
+}
+
+funzione godot_ricevi() {
+    ritorna ds_tcp_ricevi()
+}
+
+funzione godot_chiudi() {
+    ritorna ds_tcp_chiudi()
+}

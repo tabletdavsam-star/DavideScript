@@ -59,6 +59,12 @@ Le istruzioni `usa_plugin` devono stare all'inizio del file, prima delle altre i
 
 Vedi [gli esempi plugin](examples/plugins/README.md) e [l'esempio completo](examples/usa_plugin.ScriptD).
 
+## Integrazione Godot (prima versione)
+
+DavideScript può aprire un server TCP locale e accettare la connessione di Godot 4. Il plugin si carica in DavideScript con `usa_plugin`; nel progetto Godot si aggiunge il client `examples/godot/GodotConnector.gd`. La comunicazione usa `127.0.0.1:4242` e messaggi UTF-8 separati da newline. Il server ascolta soltanto sul computer locale.
+
+Vedi [guida Godot](examples/godot/README.md) e [plugin Godot](examples/plugins/Godot/README.md).
+
 ## Avvio rapido
 
 ### Windows
